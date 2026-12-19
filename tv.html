@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Auction Night — TV</title>
+<title>Family Game Night — TV</title>
 <style>
   :root {
     --bg: #0f0c24; --card: #1d1840; --line: #352e6b; --text: #f5f3ff; --muted: #a59fd6;
@@ -84,6 +84,36 @@
   .winStage .next { margin-top: 2vh; font-size: 2.4vh; color: var(--muted); animation: pulse 1.8s infinite; }
   .winStage.nobid .wname { color: var(--red); text-shadow: none; font-size: 10vh; }
 
+  .gameTag { display: inline-block; margin-left: 1.2vw; padding: .6vh 1.2vw; border-radius: 99vh; font-size: 2.2vh; vertical-align: middle;
+    background: var(--gold); color: #1a1530; letter-spacing: 0; }
+  .gameTag.wheel { background: #b388ff; color: #1a1240; }
+
+  /* Spin the Wheel */
+  .wheelmode { grid-template-columns: 62% 1fr; }
+  .wheelStage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .tvWheel { position: relative; height: min(74vh, 52vw); aspect-ratio: 1; }
+  .tvWheel canvas { width: 100%; height: 100%; display: block; }
+  .tvPointer { position: absolute; left: 50%; top: -1.2vh; transform: translateX(-50%); width: 0; height: 0; z-index: 2;
+    border-left: 2.6vh solid transparent; border-right: 2.6vh solid transparent; border-top: 5vh solid #fff; filter: drop-shadow(0 .5vh .5vh rgba(0,0,0,.5)); }
+  .spinning .tvPointer { animation: wobble .12s infinite alternate; }
+  @keyframes wobble { from { transform: translateX(-50%) rotate(-6deg); } to { transform: translateX(-50%) rotate(6deg); } }
+  .wheelWinner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    gap: 1.6vh; background: rgba(15,12,36,.9); border-radius: 2vh; animation: fadeIn .5s; }
+  .wheelWinner .lbl { font-size: 3vh; letter-spacing: .6vh; text-transform: uppercase; color: #b388ff; font-weight: 800; }
+  .wheelWinner .who { font-size: 6vh; font-weight: 900; color: var(--lime); }
+  .wheelWinner .prize { font-size: 11vh; font-weight: 900; color: var(--gold); line-height: 1.05; padding: 0 3vw; animation: slam .6s;
+    text-shadow: 0 1vh 0 rgba(0,0,0,.35); }
+  .wheelWinner .sub { font-size: 2.4vh; color: var(--muted); }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .plist { display: grid; grid-template-columns: 1fr 1fr; gap: .8vh; align-content: start; overflow: hidden; min-height: 0; }
+  .plist.many { grid-template-columns: 1fr 1fr 1fr; gap: .5vh; }
+  .plist.many div { font-size: 1.6vh; padding: .45vh .6vw; }
+  .plist div { background: #2a2459; border: 1px solid var(--line); border-radius: 1vh; padding: .8vh 1vw; font-weight: 800; font-size: 2.1vh;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left-width: .8vh; }
+  .wlist div { display: flex; justify-content: space-between; gap: 1vw; padding: .8vh 0; border-bottom: 1px solid var(--line); font-size: 2.2vh; }
+  .wlist b { color: var(--gold); text-align: right; }
+  .emptyNote { color: var(--muted); font-size: 2.2vh; }
+
   /* Name wall */
   .wall { flex: 1; display: grid; gap: .8vh; align-content: start; min-height: 0; padding: .6vh; }
   .chip { border-radius: 1.2vh; background: #2a2459; border: 1px solid var(--line); display: flex; flex-direction: column;
@@ -126,14 +156,14 @@
 </head>
 <body>
 <div id="startOverlay">
-  <div class="big">Auction <span>Night</span></div>
+  <div class="big">Family Game <span>Night</span></div>
   <div class="btn">▶ Click to start TV mode</div>
   <div class="note">Turns on sound and full screen. Press F to toggle full screen, M to mute.</div>
 </div>
 
 <div class="app">
   <div class="bar">
-    <div class="brand">Auction <span>Night</span></div>
+    <div class="brand">Family Game <span>Night</span> <span class="gameTag" id="gameTag">🔨 Auction Night</span></div>
     <div class="barRight">
       <span id="joinMini" class="joinTxt hidden">Scan to join · code <b id="joinUrlMini"></b></span>
       <div class="miniQr hidden" id="miniQr"><img id="qrMini" src="/qr.png" alt="" /></div>
@@ -149,6 +179,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/sfx.js"></script>
+<script src="/wheel.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => '$' + Number(n).toLocaleString();
@@ -193,10 +224,26 @@
     const freshIds = firstState ? new Set() : new Set([...newIds].filter((id) => !knownIds.has(id)));
     knownIds = newIds; firstState = false;
     state = s;
-    render(freshIds);
+    curGame = s.activeGame || 'auction';
+    if (curGame === 'wheel') renderWheelView(); else render(freshIds);
   });
+  // ---- Spin the Wheel ----
+  let ws = null, curGame = 'auction', wheelAnimId = null, stopWheel = null;
+  socket.on('wheelState', (w) => {
+    ws = w; clockOffset = w.serverNow - Date.now();
+    curGame = w.activeGame;
+    renderAll();
+  });
+  function renderAll() {
+    if (curGame === 'wheel') renderWheelView();
+    else if (state) render();
+  }
+
   socket.on('fx', (f) => {
     switch (f.type) {
+      case 'wheelWin':
+        SFX.play('wheelWin'); setTimeout(confetti, 150);
+        break;
       case 'sold':
         if (f.auto) { setTimeout(() => SFX.play('sold'), 700); }
         else SFX.play('sold');
@@ -257,6 +304,8 @@
   // ---- render ----
   function render(freshIds = new Set()) {
     const s = state;
+    if (stopWheel) { stopWheel(); stopWheel = null; wheelAnimId = null; }
+    $('gameTag').textContent = '🔨 Auction Night'; $('gameTag').className = 'gameTag';
     const r = s.round;
     let v = 'lobby';
     if (s.status === 'ended') v = 'ended';
@@ -290,6 +339,80 @@
     if (v === 'ended') renderPodium();
     renderWall(freshIds);
   }
+
+  function renderWheelView() {
+    if (!ws) return;
+    $('gameTag').textContent = '🎡 Spin the Wheel'; $('gameTag').className = 'gameTag wheel';
+    $('miniQr').classList.add('hidden'); $('joinMini').classList.add('hidden');
+    if (view !== 'wheel') {
+      view = 'wheel'; lastPrice = null;
+      const b = $('body');
+      b.className = 'body wheelmode';
+      b.innerHTML = `
+        <div class="panel"><div class="wheelStage" id="wheelStage">
+          <div class="tvWheel"><div class="tvPointer"></div><canvas id="tvWheel"></canvas></div>
+        </div></div>
+        <div class="panel" style="gap:2vh">
+          <div style="display:flex;flex-direction:column;min-height:0;flex:1.4;overflow:hidden">
+            <div class="panelTitle"><span>Prizes on the wheel</span><b id="pleft"></b></div>
+            <div class="plist" id="plist"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden">
+            <div class="panelTitle"><span>🏆 Winners</span></div>
+            <div class="wlist" id="wlist"></div>
+          </div>
+        </div>`;
+    }
+    const spinning = ws.spin && !ws.spin.done;
+    const COLORS = ['#ff5c7a', '#ffc93c', '#2ee59d', '#4cc9f0', '#b388ff', '#ff8a3d', '#39d0b5', '#f472b6', '#7dd3fc', '#a3e635'];
+    $('pleft').textContent = `${ws.items.length} left`;
+    $('plist').classList.toggle('many', ws.items.length > 14);
+    $('plist').innerHTML = ws.items.length
+      ? ws.items.map((it, i) => `<div style="border-left-color:${COLORS[i % COLORS.length]}">${esc(it.text)}</div>`).join('')
+      : `<div class="emptyNote" style="grid-column:1/-1;border:0;background:none">No prizes yet. The host adds them.</div>`;
+    $('wlist').innerHTML = ws.results.length
+      ? ws.results.slice().reverse().slice(0, 10).map((w) => `<div><span>${w.who ? esc(w.who) : '🎉'}</span><b>${esc(w.text)}</b></div>`).join('')
+      : `<div class="emptyNote" style="border:0">No winners yet</div>`;
+
+    const stage = $('wheelStage'), cv = $('tvWheel');
+    stage.classList.toggle('spinning', !!spinning);
+    const oldWin = document.getElementById('wheelWinner');
+    if (spinning) {
+      if (oldWin) oldWin.remove();
+      if (wheelAnimId !== ws.spin.id) {
+        if (stopWheel) stopWheel();
+        wheelAnimId = ws.spin.id;
+        stopWheel = Wheel.animate(cv, ws.spin, clockOffset, { onTick: () => SFX.play('wheelTick') });
+      }
+      return;
+    }
+    if (stopWheel) { stopWheel(); stopWheel = null; }
+    wheelAnimId = null;
+    if (ws.spin && ws.spin.done) {
+      Wheel.draw(cv, ws.spin.items, ws.spin.endAngle, ws.spin.winnerIndex);
+      if ((!oldWin || oldWin.dataset.id !== ws.spin.id) && window._pendingWin !== ws.spin.id) {
+        window._pendingWin = ws.spin.id;
+        if (oldWin) oldWin.remove();
+        const d = document.createElement('div');
+        d.className = 'wheelWinner'; d.id = 'wheelWinner'; d.dataset.id = ws.spin.id;
+        d.innerHTML = `<div class="lbl">🎡 The wheel has spoken!</div>
+          ${ws.spin.who ? `<div class="who">${esc(ws.spin.who)} wins</div>` : '<div class="who">Winner!</div>'}
+          <div class="prize">${esc(ws.spin.prize)}</div>
+          <div class="sub">${ws.items.length} ${ws.items.length === 1 ? 'prize' : 'prizes'} left on the wheel</div>`;
+        // let the landed wheel show for a moment before the winner card
+        d.style.animationDelay = '0s';
+        setTimeout(() => {
+          window._pendingWin = null;
+          const st = document.getElementById('wheelStage');
+          if (view === 'wheel' && st && ws.spin && ws.spin.id === d.dataset.id && !document.getElementById('wheelWinner')) st.appendChild(d);
+        }, 1200);
+      }
+    } else {
+      if (oldWin) oldWin.remove();
+      Wheel.draw(cv, ws.items, ws.restAngle);
+    }
+  }
+  window.addEventListener('resize', () => { if (view === 'wheel' && !(ws && ws.spin && !ws.spin.done)) renderWheelView(); });
 
   function buildLayout() {
     const b = $('body');

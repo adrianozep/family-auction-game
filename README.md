@@ -1,4 +1,4 @@
-# Family Auction Night 🔨
+# Family Game Night 🔨🎡
 
 A Kahoot-style live auction for up to 100 players. Players scan a QR code, choose a nickname of up to 10 characters, and bid from their phones. The host runs everything from one control screen.
 
@@ -87,6 +87,23 @@ Only use this if you'd rather not use Render. Everyone must be on your Wi-Fi.
    - Windows: if a firewall prompt pops up, click **Allow** (Private networks).
 4. Everyone scans the QR code on the host screen, types a nickname, and joins.
 5. Press **Start game**, then give out money under "Everyone's money", for example "Set everyone to $500".
+
+## Two games, one link
+Open your link and you'll see **Family Game Night** with:
+- **📺 Open the TV screen:** open this on the TV once. It switches games on its own.
+- **🔨 Auction Night host controls:** the auction (needs your host key). Opening it puts the auction on the TV.
+- **🎡 Spin the Wheel host controls:** no login needed. Opening it puts the wheel on the TV.
+
+Each host screen also has a **📺 Show this game on the TV** button if you want to switch back.
+
+## 🎡 Spin the Wheel
+- Add up to **30 prizes** (30 characters each). Paste a list, one per line, to add many at once. ✕ removes one, **Clear all prizes** removes everything.
+- Optionally type **Who's spinning?**, then press **🎡 SPIN!**
+- The TV shows the wheel spinning with clicking sounds, then a big winner card with a fanfare and confetti. The winning prize is **taken off the wheel automatically**.
+- The **Winners** list keeps track of who won what.
+- Players' phones aren't needed for the wheel. Anyone already in the auction sees "Watch the TV" until you switch back.
+- Sounds play on the TV. The wheel host screen has a **🔇/🔊 Sound** button if you want sound there too.
+- Your prize list is remembered in your browser. If the free server restarts, a **↩ Put back my last prizes** button appears.
 
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.

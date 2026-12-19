@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <meta name="theme-color" content="#14112b" />
-<title>Auction Night — Play</title>
+<title>Auction Night — Family Game Night</title>
 <style>
   :root {
     --bg: #14112b; --card: #221d45; --line: #3a3370; --text: #f5f3ff; --muted: #a59fd6;
@@ -226,6 +226,10 @@
     const st = $('stage');
     const r = state.round;
 
+    if (state.activeGame === 'wheel') {
+      st.innerHTML = `<div class="msg">🎡 Spin the Wheel time!</div><div class="muted">Watch the TV. The auction will be back here when the host switches back.</div>`;
+      return;
+    }
     if (state.status === 'lobby') {
       st.innerHTML = `<div class="msg">You're in! 🎉</div><div class="muted pulse">Waiting for the host to start the game…</div>`;
       return;

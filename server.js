@@ -67,6 +67,8 @@ app.get(['/host', '/host.html'], sendPage('host.html'));
 app.get(['/tv', '/tv.html'], sendPage('tv.html'));
 app.get('/play.html', sendPage('play.html'));
 app.get('/sfx.js', sendPage('sfx.js'));
+app.get(['/wheel', '/wheel-host.html'], sendPage('wheel-host.html'));
+app.get('/wheel.js', sendPage('wheel.js'));
 app.get('/api/host-status', (req, res) => res.set('Cache-Control', 'no-store').json({ hasKey: !!HOST_KEY }));
 app.get('/qr.png', async (req, res) => {
   try {
@@ -84,6 +86,33 @@ const byPublicId = new Map(); // public id -> player
 let game = { status: 'lobby' }; // lobby | running | ended
 // Host switch: may the player who is winning bid again after a raise? (off by default)
 let leaderCanRebid = false;
+// Which game the TV shows: 'auction' or 'wheel'. Opening a game's host controls switches it.
+let activeGame = 'auction';
+
+// ---------------- Spin the Wheel state ----------------
+const WHEEL_MAX_ITEMS = 30;
+const WHEEL_ITEM_MAX = 30; // characters per prize
+const SPIN_MS = 7000;
+const wheel = {
+  items: [], // { id, text }
+  restAngle: 0, // where the wheel is resting (radians), so every screen draws it the same
+  spin: null, // { id, items, winnerIndex, startAngle, endAngle, duration, startedAt, done, who }
+  results: [], // { text, who }
+};
+let wheelTimer = null;
+const cleanPrize = (t) => Array.from(String(t || '').replace(/\s+/g, ' ').trim()).slice(0, WHEEL_ITEM_MAX).join('').trim();
+const wheelSpinning = () => wheel.spin && !wheel.spin.done;
+function broadcastWheel() {
+  io.to(['tv', 'host', 'wheelhost']).emit('wheelState', {
+    items: wheel.items,
+    restAngle: wheel.restAngle,
+    spin: wheel.spin,
+    results: wheel.results.slice(-30),
+    activeGame,
+    max: WHEEL_MAX_ITEMS,
+    serverNow: Date.now(),
+  });
+}
 // round: { number, item, current, state: open|locked|sold|cancelled, leader, endsAt, endReason }
 let round = null;
 let roundCount = 0;
@@ -124,7 +153,7 @@ const isLive = () => round && (round.state === 'open' || round.state === 'locked
 const isFrozen = () => isLive() && round.endsAt && round.endsAt - Date.now() <= FREEZE_MS;
 
 // Sound / animation cues for the TV and host screens
-const fx = (type, data = {}) => io.to(['tv', 'host']).emit('fx', { type, ...data });
+const fx = (type, data = {}) => io.to(['tv', 'host', 'wheelhost']).emit('fx', { type, ...data });
 
 // ---------------- Timer ----------------
 function clearTimer() {
@@ -201,6 +230,7 @@ function broadcast() {
     const list = playerList();
     const base = {
       leaderCanRebid,
+      activeGame,
       status: game.status,
       round: publicRound(),
       playerCount: list.length,
@@ -234,6 +264,75 @@ function dropLeaderIfRemoved(p) {
   }
 }
 
+// Spin the Wheel controls: used by the wheel's host screen (no login needed)
+function registerWheel(socket) {
+  const won = (fn) => (data) => { fn(data || {}); broadcastWheel(); };
+  socket.on('wheel:add', won(({ texts }) => {
+    const list = (Array.isArray(texts) ? texts : [texts]).map(cleanPrize).filter(Boolean);
+    let added = 0;
+    for (const t of list) {
+      if (wheel.items.length >= WHEEL_MAX_ITEMS) { hostToast(socket, `The wheel holds up to ${WHEEL_MAX_ITEMS} prizes`); break; }
+      wheel.items.push({ id: crypto.randomBytes(5).toString('hex'), text: t });
+      added++;
+    }
+    if (added) fx('wheelAdd');
+  }));
+  socket.on('wheel:remove', won(({ id }) => {
+    if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
+    wheel.items = wheel.items.filter((i) => i.id !== id);
+  }));
+  socket.on('wheel:clear', won(() => {
+    if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
+    wheel.items = [];
+  }));
+  socket.on('wheel:clearResults', won(() => { wheel.results = []; }));
+  socket.on('wheel:dismiss', won(() => { if (wheel.spin && wheel.spin.done) wheel.spin = null; }));
+  socket.on('wheel:spin', won(({ who }) => {
+    if (wheelSpinning()) return;
+    if (!wheel.items.length) return hostToast(socket, 'Add at least one prize first');
+    if (activeGame !== 'wheel') { activeGame = 'wheel'; }
+    const n = wheel.items.length;
+    const seg = (Math.PI * 2) / n;
+    const winnerIndex = crypto.randomInt(n);
+    const frac = 0.15 + Math.random() * 0.7; // land somewhere inside the slice, not on a line
+    const TAU = Math.PI * 2;
+    const mod = (x) => ((x % TAU) + TAU) % TAU;
+    const target = mod(TAU - (winnerIndex + frac) * seg);
+    const startAngle = wheel.restAngle;
+    const turns = 5 + crypto.randomInt(3);
+    const endAngle = startAngle + turns * TAU + mod(target - mod(startAngle));
+    wheel.spin = {
+      id: crypto.randomBytes(4).toString('hex'),
+      items: wheel.items.slice(),
+      winnerIndex,
+      startAngle,
+      endAngle,
+      duration: SPIN_MS,
+      startedAt: Date.now(),
+      done: false,
+      who: cleanName(who || ''),
+    };
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      const sp = wheel.spin;
+      if (!sp || sp.done) return;
+      const prize = sp.items[sp.winnerIndex];
+      wheel.restAngle = sp.endAngle % TAU;
+      wheel.items = wheel.items.filter((i) => i.id !== prize.id); // a prize can only be won once
+      wheel.results.push({ text: prize.text, who: sp.who });
+      sp.done = true;
+      sp.prize = prize.text;
+      fx('wheelWin', { text: prize.text, who: sp.who });
+      broadcastWheel();
+    }, SPIN_MS);
+  }));
+
+  socket.on('wheel:showOnTv', () => {
+    if (activeGame !== 'wheel') { activeGame = 'wheel'; fx('switchGame', { game: 'wheel' }); broadcast(); }
+    broadcastWheel();
+  });
+}
+
 // ---------------- Sockets ----------------
 io.on('connection', (socket) => {
   const auth = socket.handshake.auth || {};
@@ -242,6 +341,15 @@ io.on('connection', (socket) => {
   if (auth.role === 'tv') {
     socket.join('tv');
     broadcast();
+    broadcastWheel();
+    return;
+  }
+
+  // ===== SPIN THE WHEEL HOST (no login needed) =====
+  if (auth.role === 'wheelhost') {
+    socket.join('wheelhost');
+    registerWheel(socket);
+    broadcastWheel();
     return;
   }
 
@@ -262,6 +370,7 @@ io.on('connection', (socket) => {
     }
     socket.join('host');
     broadcast();
+    broadcastWheel();
 
     const on = (evt, fn) =>
       socket.on(evt, (data = {}) => {
@@ -304,6 +413,18 @@ io.on('connection', (socket) => {
         for (const p of players.values()) p.money = 0;
       }
     });
+
+    // Which game is on the TV
+    on('host:showGame', ({ game: g }) => {
+      if (g !== 'auction' && g !== 'wheel') return;
+      if (activeGame !== g) {
+        activeGame = g;
+        fx('switchGame', { game: g });
+      }
+      broadcastWheel();
+    });
+
+    registerWheel(socket);
 
     on('host:newCode', () => {
       gameCode = genCode();
@@ -496,7 +617,7 @@ io.on('connection', (socket) => {
 server.listen(PORT, '0.0.0.0', () => {
   const line = '='.repeat(60);
   console.log(`\n${line}`);
-  console.log('  FAMILY AUCTION NIGHT is running!');
+  console.log('  FAMILY GAME NIGHT is running!');
   console.log(line);
   console.log(`  YOUR ONE LINK (TV screen + host controls):`);
   console.log(`     ${PUBLIC_URL}`);

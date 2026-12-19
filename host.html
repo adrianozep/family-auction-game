@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Auction Night — Host</title>
+<title>Auction Night — Host · Family Game Night</title>
 <style>
   :root {
     --bg: #14112b; --card: #221d45; --card2: #2b255a; --line: #3a3370; --text: #f5f3ff; --muted: #a59fd6;
@@ -108,6 +108,9 @@
   .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
   .switch.on { background: var(--green); }
   .switch.on::after { left: 29px; }
+  .gameTag { display: inline-block; margin-left: 8px; padding: 5px 12px; border-radius: 99px; background: var(--gold); color: #1a1530;
+    font-size: 14px; font-weight: 900; vertical-align: middle; }
+  .onTv { padding: 6px 12px; border-radius: 99px; font-weight: 800; font-size: 13px; background: var(--green); color: #0f2a1f; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
 </style>
@@ -117,7 +120,8 @@
 
 <section id="gate" class="hidden">
   <div class="gatecard">
-    <div class="brand" style="text-align:center">Auction <span>Night</span></div>
+    <div class="brand" style="text-align:center">Family Game <span>Night</span></div>
+    <div style="text-align:center;font-weight:800;color:var(--gold)">🔨 Auction Night: host controls</div>
 
     <div id="createBox" class="hidden">
       <h2>Create your host key</h2>
@@ -144,11 +148,14 @@
 <section id="app" class="hidden">
   <div class="top">
     <div class="row" style="gap:14px">
-      <div class="brand">Auction <span>Night</span></div>
+      <div class="brand">Family Game <span>Night</span> <span class="gameTag">🔨 Auction Night</span></div>
       <div class="status lobby" id="status">Lobby</div>
     </div>
     <div class="row">
-      <a href="/tv" target="_blank" style="text-decoration:none"><button>📺 Open TV screen</button></a>
+      <span class="onTv hidden" id="onTv">📺 On the TV now</span>
+      <button class="green hidden" id="showOnTv">📺 Show this game on the TV</button>
+      <a href="/tv" target="_blank" style="text-decoration:none"><button>Open TV screen</button></a>
+      <a href="/" style="text-decoration:none"><button>🏠 Home</button></a>
       <button class="green" id="startGame">▶ Start game</button>
       <button class="red" id="endGame">■ End game</button>
       <button id="newGame">↺ New game</button>
@@ -347,6 +354,8 @@
       store.set(key);
       if (location.search) history.replaceState(null, '', '/host'); // keep one clean link
       $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
+      // Opening Auction Night's host controls puts the auction on the TV
+      if (!window._askedTv) { window._askedTv = true; socket.emit('host:showGame', { game: 'auction' }); }
       state = s; clockOffset = s.serverNow - Date.now(); render();
     });
   }
@@ -457,11 +466,14 @@
     if (act === 'set') send('host:setMoney', { id, amount: amt });
   });
   $('search').oninput = () => renderPlayers();
+  $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
   $('newCodeBtn').onclick = () => confirm('Make a new QR code? People already in the game stay in. New players will need to scan the new code on the TV.') && send('host:newCode');
 
   function render() {
     const s = state;
     const st = $('status'); st.textContent = s.status; st.className = 'status ' + s.status;
+    $('onTv').classList.toggle('hidden', s.activeGame !== 'auction');
+    $('showOnTv').classList.toggle('hidden', s.activeGame === 'auction');
     $('startGame').disabled = s.status === 'running';
     $('endGame').disabled = s.status !== 'running';
     $('gameCode').textContent = s.gameCode;

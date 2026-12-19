@@ -54,7 +54,31 @@ window.SFX = (() => {
   };
 
   let lastJoin = 0;
+  let lastWheelTick = 0;
   const sounds = {
+    wheelTick() {
+      const now = performance.now();
+      if (now - lastWheelTick < 35) return; // keep it a clean clicking sound at top speed
+      lastWheelTick = now;
+      tone(1800, 0, 0.03, { type: 'square', vol: 0.12 });
+      noise(0, 0.02, 0.25, 4000);
+    },
+    wheelWin() {
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.1, 0.3, { type: 'square', vol: 0.18 }));
+      [1046, 1318, 1568].forEach((f) => tone(f, 0.45, 1.3, { type: 'triangle', vol: 0.22 }));
+      tone(2093, 0.55, 1.0, { type: 'sine', vol: 0.15 });
+    },
+    wheelStart() {
+      tone(200, 0, 0.5, { type: 'sawtooth', vol: 0.12, to: 900 });
+      noise(0, 0.4, 0.3, 2500);
+    },
+    wheelAdd() {
+      tone(880, 0, 0.07, { type: 'sine', vol: 0.2 });
+    },
+    switchGame() {
+      tone(250, 0, 0.35, { type: 'sawtooth', vol: 0.12, to: 1200 });
+      [784, 1046].forEach((f, i) => tone(f, 0.3 + i * 0.1, 0.25, { type: 'triangle', vol: 0.25 }));
+    },
     join() {
       const now = performance.now();
       if (now - lastJoin < 120) return; // don't machine-gun when lots join at once
