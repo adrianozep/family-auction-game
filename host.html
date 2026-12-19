@@ -221,6 +221,10 @@
         </div>
         <div class="switch" id="rebidSwitch"></div>
       </div>
+      <div id="undoWrap" class="hidden" style="margin:6px 0 4px">
+        <button id="undoBtn" style="font-size:17px;padding:12px 18px">↩ Oops! Back to this round</button>
+        <div class="small" style="color:var(--muted);font-size:13px;margin-top:6px">Clicked by mistake? This reopens the round where it was. Any money paid goes back.</div>
+      </div>
       <div id="liveControls" class="hidden">
         <label class="small">Raise the bid (reopens bidding for everyone)</label>
         <div class="raise">
@@ -462,7 +466,18 @@
   document.querySelectorAll('[data-raise]').forEach((b) => b.onclick = () => send('host:raise', { amount: Number(b.dataset.raise) }));
   $('customRaiseBtn').onclick = () => { const a = num('customRaise'); if (!a || a <= 0) return toast('Enter a raise amount'); send('host:raise', { amount: a }); };
   $('setBidBtn').onclick = () => { const a = num('setBidInput'); if (a === null) return toast('Enter a bid'); send('host:setBid', { amount: a }); $('setBidInput').value = ''; };
-  $('soldBtn').onclick = () => send('host:sold');
+  $('soldBtn').onclick = () => {
+    const r = state && state.round;
+    if (r && r.leader) return send('host:sold');
+    if (confirm('Nobody has bid yet. End this round now with no winner?')) send('host:endNoWinner');
+  };
+  $('undoBtn').onclick = () => {
+    const r = state && state.round;
+    const msg = r && r.state === 'sold'
+      ? `Go back to round ${r.number}? ${r.leader.name} gets their ${fmt(r.leader.amount)} back and bidding continues.`
+      : `Go back to round ${r.number} and keep bidding?`;
+    if (confirm(msg)) send('host:undoEnd');
+  };
   const toggleRebid = () => state && send('host:setRebid', { allow: !state.leaderCanRebid });
   $('rebidRow').onclick = toggleRebid;
   $('rebidRow').onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleRebid(); } };
@@ -531,8 +546,9 @@
     } else if (r.state === 'locked') { lb.className = 'lockbox locked'; lb.innerHTML = `🔒 ${esc(r.leader.name)} locked in ${fmt(r.leader.amount)}`; }
     else if (r.state === 'sold') { lb.className = 'lockbox sold'; lb.innerHTML = `🏆 ${esc(r.leader.name)} won for ${fmt(r.leader.amount)}<br><span style="font-size:15px;color:var(--muted)">The winner screen stays on the TV until you start the next round</span>`; }
     else { lb.className = 'lockbox idle'; lb.textContent = r.endReason === 'nobids' ? "Time's up: no bids, no winner" : 'Round cancelled — no winner'; }
-    $('soldBtn').disabled = !(live && r.leader);
-    $('soldBtn').textContent = live && r.leader ? `🔨 SOLD to ${r.leader.name} for ${fmt(r.leader.amount)}` : '🔨 SOLD!';
+    $('soldBtn').disabled = !live;
+    $('soldBtn').textContent = live && r.leader ? `🔨 SOLD to ${r.leader.name} for ${fmt(r.leader.amount)}` : '🔨 End round now (no bids yet)';
+    $('undoWrap').classList.toggle('hidden', !(r && r.canUndo && s.status === 'running'));
 
     renderPlayers();
   }

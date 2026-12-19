@@ -132,6 +132,8 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 - Players see the price and a big **BID** button. The **first tap wins the lock**, and bidding closes for everyone else.
 - To reopen bidding at a higher price, press **+5 / +10 / +15 / +20**, enter a custom raise, or set an exact bid. The player who locked in last keeps holding at their price until someone else bids.
 - Press **SOLD** to award the item. The winner's money is deducted automatically.
+- **🔨 SOLD** is always clickable, so you can end a round early. With a bid locked in, it sells to that player; with no bids yet, it offers to end the round with no winner.
+- **↩ Oops! Back to this round** appears after a round ends. It undoes SOLD (the money goes back to the player) or an early end, and bidding picks up where it was, timer included.
 - **Cancel round** ends a round with no winner.
 - **Timer controls during a round:** **+30 sec**, **+1 min**, a custom amount, or **⏸ Pause timer** / **▶ Resume timer**. Pausing keeps the time that's left, and players can still bid while it's paused.
 - **Final 5 seconds:** nobody can bid. Phones show "bidding is closed", the TV counts down with beeps, and phones buzz.

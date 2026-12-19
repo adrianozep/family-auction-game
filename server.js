@@ -262,6 +262,17 @@ function scheduleTimer() {
   if (!isLive() || !round.endsAt) return;
   timerHandle = setTimeout(onTimeUp, Math.max(0, round.endsAt - Date.now()));
 }
+// Remember how a round looked just before it ended, so the host can go back to it
+function saveUndo() {
+  round.undo = {
+    state: round.state,
+    leader: round.leader ? { ...round.leader } : null,
+    remainingMs: round.endsAt ? Math.max(0, round.endsAt - Date.now()) : round.pausedMs || 0,
+    wasPaused: !round.endsAt && !!round.pausedMs,
+    historyLen: history.length,
+  };
+}
+
 function onTimeUp() {
   timerHandle = null;
   if (!isLive()) return;
@@ -269,6 +280,7 @@ function onTimeUp() {
   if (round.leader) {
     sell(true);
   } else {
+    saveUndo();
     round.state = 'cancelled';
     round.endReason = 'nobids';
     fx('nobids');
@@ -278,6 +290,7 @@ function onTimeUp() {
 
 function sell(auto = false) {
   if (!isLive() || !round.leader) return false;
+  saveUndo();
   const p = byPublicId.get(round.leader.id);
   if (p) p.money = Math.max(0, p.money - round.leader.amount);
   round.state = 'sold';
@@ -298,6 +311,7 @@ function publicRound() {
     state: round.state,
     leader: round.leader ? { ...round.leader } : null,
     endsAt: round.endsAt,
+    canUndo: !!round.undo && (round.state === 'sold' || round.state === 'cancelled'),
     timerTotal: round.timerTotal,
     pausedMs: round.pausedMs || null, // time left while the host has the timer paused
     winnerMoney: round.state === 'sold' && round.leader && byPublicId.get(round.leader.id) ? byPublicId.get(round.leader.id).money : null,
@@ -624,12 +638,44 @@ io.on('connection', (socket) => {
     on('host:sold', () => {
       if (!sell(false)) hostToast(socket, 'Nobody has locked a bid yet');
     });
+    // End the round right now with no winner (nobody has bid)
+    on('host:endNoWinner', () => {
+      if (!isLive()) return;
+      saveUndo();
+      round.state = 'cancelled';
+      round.endReason = 'host';
+      clearTimer();
+      fx('cancel');
+    });
+    // Oops: go back to the round as it was before SOLD / ending it
+    on('host:undoEnd', () => {
+      if (!round || !round.undo || !(round.state === 'sold' || round.state === 'cancelled')) return;
+      const u = round.undo;
+      if (round.state === 'sold' && round.leader) {
+        const p = byPublicId.get(round.leader.id);
+        if (p) { p.money += round.leader.amount; p.wins = Math.max(0, (p.wins || 0) - 1); }
+        if (history.length > u.historyLen) history.length = u.historyLen;
+      }
+      round.state = u.state;
+      round.leader = u.leader;
+      round.endReason = null;
+      round.endsAt = null;
+      round.pausedMs = null;
+      if (u.remainingMs > 0) {
+        if (u.wasPaused) round.pausedMs = u.remainingMs;
+        else { round.endsAt = Date.now() + Math.max(u.remainingMs, FREEZE_MS + 1000); scheduleTimer(); }
+      }
+      round.undo = null;
+      fx('undoEnd');
+      hostToast(socket, `Back to round ${round.number}. Keep going!`);
+    });
     on('host:setRebid', ({ allow }) => {
       leaderCanRebid = !!allow;
       hostToast(socket, leaderCanRebid ? 'Winners CAN now bid again after a raise' : 'Winners must now wait for someone else to bid');
     });
     on('host:cancelRound', () => {
       if (!isLive()) return;
+      saveUndo();
       round.state = 'cancelled';
       round.endReason = 'host';
       clearTimer();

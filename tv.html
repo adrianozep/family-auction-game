@@ -306,6 +306,10 @@
 
   socket.on('fx', (f) => {
     switch (f.type) {
+      case 'undoEnd':
+        $('flash').className = 'hidden';
+        SFX.play('raise');
+        break;
       case 'bingoCall':
         SFX.play('bingoBall');
         setTimeout(() => Bingo.say(f.n, f.repeat), 450);
