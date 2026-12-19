@@ -156,6 +156,7 @@
       <button class="green hidden" id="showOnTv">📺 Show this game on the TV</button>
       <a href="/tv" target="_blank" style="text-decoration:none"><button>Open TV screen</button></a>
       <a href="/" style="text-decoration:none"><button>🏠 Home</button></a>
+      <button id="logoutBtn">🔒 Log out</button>
       <button class="green" id="startGame">▶ Start game</button>
       <button class="red" id="endGame">■ End game</button>
       <button id="newGame">↺ New game</button>
@@ -467,6 +468,13 @@
   });
   $('search').oninput = () => renderPlayers();
   $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
+  $('logoutBtn').onclick = () => {
+    if (!confirm('Log out of the host controls on this device? (All three games use the same host key.)')) return;
+    store.clear();
+    if (socket) { socket.removeAllListeners(); socket.io.opts.reconnection = false; socket.disconnect(); socket = null; }
+    state = null; window._askedTv = false;
+    showGate('Logged out on this device. Enter your host key to open the controls again.');
+  };
   $('newCodeBtn').onclick = () => confirm('Make a new QR code? People already in the game stay in. New players will need to scan the new code on the TV.') && send('host:newCode');
 
   function render() {

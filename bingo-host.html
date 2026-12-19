@@ -92,6 +92,7 @@
 <body>
 <div id="conn" class="hidden">Disconnected from server — reconnecting…</div>
 
+<section id="app" class="hidden">
 <div class="top">
   <div>
     <span class="brand">Family Game <span>Night</span></span>
@@ -103,6 +104,7 @@
     <button id="soundBtn">🔇 Voice off here</button>
     <a href="/tv" target="_blank" style="text-decoration:none"><button>Open TV screen</button></a>
     <a href="/" style="text-decoration:none"><button>🏠 Home</button></a>
+    <button id="logoutBtn">🔒 Log out</button>
   </div>
 </div>
 
@@ -170,10 +172,12 @@
     </div>
   </div>
 </main>
+</section>
 
 <div id="toast" class="hidden"></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/hostauth.js"></script>
 <script src="/sfx.js"></script>
 <script src="/bingo.js"></script>
 <script>
@@ -190,24 +194,30 @@
     return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${Bingo.PATTERNS[k].name}</button>`;
   }).join('');
 
-  // ---- Connect (no login needed) ----
-  let bs = null, askedForTv = false, connected = false;
-  const socket = io({ auth: { role: 'bingohost' } });
-  socket.on('connect', () => { connected = true; $('conn').classList.add('hidden'); });
-  socket.on('disconnect', () => { if (connected) $('conn').classList.remove('hidden'); });
-  socket.on('toast', toast);
-  socket.on('bingoState', (s) => {
-    bs = s;
-    // Opening Bingo's host controls puts Bingo on the TV
-    if (!askedForTv) { askedForTv = true; socket.emit('bingo:showOnTv'); }
-    render();
+  // ---- Connect (same host key as every game) ----
+  let bs = null, askedForTv = false, connected = false, socket = null;
+  HostAuth.start({
+    title: '🅱️ Bingo', color: '#ff7ab8',
+    setup(sk) {
+      socket = sk;
+      sk.on('connect', () => { connected = true; $('conn').classList.add('hidden'); });
+      sk.on('disconnect', () => { if (connected) $('conn').classList.remove('hidden'); });
+      sk.on('toast', toast);
+      sk.on('bingoState', (st) => {
+        bs = st;
+        // Opening Bingo's host controls puts Bingo on the TV
+        if (!askedForTv) { askedForTv = true; sk.emit('bingo:showOnTv'); }
+        render();
+      });
+      sk.on('fx', (f) => {
+        if (!hostSound) return;
+        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, f.repeat), 450); }
+        if (f.type === 'bingoWin') SFX.play('bingoWin');
+        if (f.type === 'bingoNew') SFX.play('bingoNew');
+      });
+    },
   });
-  socket.on('fx', (f) => {
-    if (!hostSound) return;
-    if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, f.repeat), 450); }
-    if (f.type === 'bingoWin') SFX.play('bingoWin');
-    if (f.type === 'bingoNew') SFX.play('bingoNew');
-  });
+  $('logoutBtn').onclick = () => confirm('Log out of the host controls on this device? (All three games use the same host key.)') && HostAuth.logout();
 
   // Host-screen voice is off by default (the TV does the talking)
   let hostSound = false;

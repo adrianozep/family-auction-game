@@ -71,6 +71,7 @@ app.get(['/wheel', '/wheel-host.html'], sendPage('wheel-host.html'));
 app.get('/wheel.js', sendPage('wheel.js'));
 app.get(['/bingo', '/bingo-host.html'], sendPage('bingo-host.html'));
 app.get('/bingo.js', sendPage('bingo.js'));
+app.get('/hostauth.js', sendPage('hostauth.js'));
 app.get('/api/host-status', (req, res) => res.set('Cache-Control', 'no-store').json({ hasKey: !!HOST_KEY }));
 app.get('/qr.png', async (req, res) => {
   try {
@@ -148,7 +149,7 @@ function broadcastBingo() {
   });
 }
 
-// Bingo controls (no login needed, like the wheel)
+// Bingo controls (host key required)
 function registerBingo(socket) {
   const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastBingo(); };
   socket.on('bingo:showOnTv', () => setActiveGame('bingo'));
@@ -360,7 +361,7 @@ function dropLeaderIfRemoved(p) {
   }
 }
 
-// Spin the Wheel controls: used by the wheel's host screen (no login needed)
+// Spin the Wheel controls (host key required)
 function registerWheel(socket) {
   const won = (fn) => (data) => { fn(data || {}); broadcastWheel(); };
   socket.on('wheel:add', won(({ texts }) => {
@@ -440,22 +441,6 @@ io.on('connection', (socket) => {
     return;
   }
 
-  // ===== BINGO HOST (no login needed) =====
-  if (auth.role === 'bingohost') {
-    socket.join('bingohost');
-    registerBingo(socket);
-    broadcastBingo();
-    return;
-  }
-
-  // ===== SPIN THE WHEEL HOST (no login needed) =====
-  if (auth.role === 'wheelhost') {
-    socket.join('wheelhost');
-    registerWheel(socket);
-    broadcastWheel();
-    return;
-  }
-
   // ===== HOST =====
   if (auth.role === 'host') {
     const deny = (reason) => {
@@ -474,6 +459,7 @@ io.on('connection', (socket) => {
     socket.join('host');
     broadcast();
     broadcastWheel();
+    broadcastBingo();
 
     const on = (evt, fn) =>
       socket.on(evt, (data = {}) => {
@@ -521,6 +507,7 @@ io.on('connection', (socket) => {
     on('host:showGame', ({ game: g }) => setActiveGame(g));
 
     registerWheel(socket);
+    registerBingo(socket);
 
     on('host:newCode', () => {
       gameCode = genCode();
