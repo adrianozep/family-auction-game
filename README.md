@@ -111,7 +111,7 @@ Only use this if you'd rather not use Render. Everyone must be on your Wi-Fi.
 - Up to 100 players. Nicknames can have up to 10 characters (letters, numbers, spaces; accents like é and ñ are fine) PLUS up to 2 emoji, and must be unique.
 - Players can't bid more money than they have.
 - No bids are accepted in the final 5 seconds of a timed round.
-- The current leader can't outbid themselves.
+- **Let the winner bid again** switch (host screen, under the price): OFF by default, so whoever locked in must wait until someone else bids. Turn it ON to let the current winner bid again after you raise the price.
 - If the host raises the price at the same moment a player taps, that tap is rejected. Nobody gets charged a price they didn't see.
 - If a phone locks or refreshes, the player reconnects automatically and keeps their money.
 

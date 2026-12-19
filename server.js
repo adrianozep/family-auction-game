@@ -82,6 +82,8 @@ const players = new Map(); // secret token -> player
 const byPublicId = new Map(); // public id -> player
 
 let game = { status: 'lobby' }; // lobby | running | ended
+// Host switch: may the player who is winning bid again after a raise? (off by default)
+let leaderCanRebid = false;
 // round: { number, item, current, state: open|locked|sold|cancelled, leader, endsAt, endReason }
 let round = null;
 let roundCount = 0;
@@ -198,6 +200,7 @@ function broadcast() {
     pending = false;
     const list = playerList();
     const base = {
+      leaderCanRebid,
       status: game.status,
       round: publicRound(),
       playerCount: list.length,
@@ -399,6 +402,10 @@ io.on('connection', (socket) => {
     on('host:sold', () => {
       if (!sell(false)) hostToast(socket, 'Nobody has locked a bid yet');
     });
+    on('host:setRebid', ({ allow }) => {
+      leaderCanRebid = !!allow;
+      hostToast(socket, leaderCanRebid ? 'Winners CAN now bid again after a raise' : 'Winners must now wait for someone else to bid');
+    });
     on('host:cancelRound', () => {
       if (!isLive()) return;
       round.state = 'cancelled';
@@ -458,7 +465,7 @@ io.on('connection', (socket) => {
     }
     if (isFrozen()) return ack({ ok: false, error: 'Final 5 seconds — bidding is closed' });
     if (toInt(amount) !== round.current) return ack({ ok: false, error: 'The price just changed — check the new amount' });
-    if (round.leader && round.leader.id === me.id) return ack({ ok: false, error: "You're already winning" });
+    if (round.leader && round.leader.id === me.id && !leaderCanRebid) return ack({ ok: false, error: "You're already winning" });
     if (me.money < round.current) return ack({ ok: false, error: 'Not enough money' });
 
     round.leader = { id: me.id, name: me.name, amount: round.current };

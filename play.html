@@ -266,8 +266,13 @@
       lower = iLead
         ? `<div class="banner win">🔒 You locked in ${fmt(r.leader.amount)}!<br><span class="muted">Waiting for the host…</span></div>`
         : `<div class="banner lock">🔒 ${esc(r.leader.name)} locked in ${fmt(r.leader.amount)}<br><span class="muted">Wait for the host to raise the bid</span></div>`;
-    } else if (iLead) {
+    } else if (iLead && !state.leaderCanRebid) {
       lower = `<div class="banner win">You're winning at ${fmt(r.leader.amount)} ✋<br><span class="muted">Someone has to beat ${fmt(r.current)}</span></div>`;
+    } else if (iLead && me.money < r.current) {
+      lower = `<div class="banner win">You're winning at ${fmt(r.leader.amount)} ✋<br><span class="muted">Not enough money to bid ${fmt(r.current)}</span></div>`;
+    } else if (iLead) {
+      lower = `<button class="bid" id="bidBtn">BID AGAIN ${fmt(r.current)}</button>
+        <div class="muted">You're winning at ${fmt(r.leader.amount)}. Tap only to lock in the new price.</div>`;
     } else if (me.money < r.current) {
       lower = `<button class="bid" disabled>Not enough money</button>`;
     } else {

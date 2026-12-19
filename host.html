@@ -100,6 +100,14 @@
   .moneyRow button { white-space: nowrap; padding: 10px 6px; font-size: 15px; }
   .pcount { color: var(--muted); font-size: 13px; }
   .pcount b { color: var(--text); font-size: 16px; }
+  .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+    background: #17133a; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0 4px; cursor: pointer; }
+  .switchRow .lbl { font-weight: 700; }
+  .switchRow .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .switch { position: relative; width: 56px; height: 30px; flex: none; border-radius: 99px; background: #3d3a5c; transition: background .2s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 29px; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
 </style>
@@ -178,6 +186,13 @@
         <div class="freeze hidden" id="freezeNote">⏱ Final 5 seconds: bidding is closed</div>
       </div>
 
+      <div class="switchRow" id="rebidRow" role="switch" aria-checked="false" tabindex="0">
+        <div>
+          <div class="lbl">Let the winner bid again</div>
+          <div class="sub" id="rebidSub">OFF: whoever locked in must wait until someone else bids</div>
+        </div>
+        <div class="switch" id="rebidSwitch"></div>
+      </div>
       <div id="liveControls" class="hidden">
         <label class="small">Raise the bid (reopens bidding for everyone)</label>
         <div class="raise">
@@ -418,6 +433,9 @@
   $('customRaiseBtn').onclick = () => { const a = num('customRaise'); if (!a || a <= 0) return toast('Enter a raise amount'); send('host:raise', { amount: a }); };
   $('setBidBtn').onclick = () => { const a = num('setBidInput'); if (a === null) return toast('Enter a bid'); send('host:setBid', { amount: a }); $('setBidInput').value = ''; };
   $('soldBtn').onclick = () => send('host:sold');
+  const toggleRebid = () => state && send('host:setRebid', { allow: !state.leaderCanRebid });
+  $('rebidRow').onclick = toggleRebid;
+  $('rebidRow').onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleRebid(); } };
   $('cancelBtn').onclick = () => confirm('Cancel this round with no winner?') && send('host:cancelRound');
 
   // Keyboard shortcuts (when not typing): 1-4 raise, S = sold
@@ -452,6 +470,11 @@
     const r = s.round;
     const live = r && (r.state === 'open' || r.state === 'locked');
     $('liveControls').classList.toggle('hidden', !live);
+    $('rebidSwitch').classList.toggle('on', !!s.leaderCanRebid);
+    $('rebidRow').setAttribute('aria-checked', String(!!s.leaderCanRebid));
+    $('rebidSub').textContent = s.leaderCanRebid
+      ? 'ON: whoever locked in can bid again after you raise the price'
+      : 'OFF: whoever locked in must wait until someone else bids';
     $('startRound').disabled = s.status !== 'running' || !!live;
     const nextNo = (r ? r.number : 0) + 1;
     $('setupTitle').textContent = live ? `Set up round ${nextNo} (start it once this round ends)` : `Set up round ${nextNo}`;
