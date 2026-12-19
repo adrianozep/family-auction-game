@@ -143,7 +143,7 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 ## Rules built in
 - Up to 100 players. Nicknames can have up to 10 characters (letters, numbers, spaces; accents like é and ñ are fine) PLUS up to 2 emoji, and must be unique.
 - Players can't bid more money than they have.
-- During a round, each phone shows live how much money that player would have left if they win ("If you win at $40, you'll have $60 left"), with a note that money only comes out if they win. When someone else locks the bid, the other phones say "Since you didn't win the last bid, you still have $100."
+- During a round, each phone shows live what that player would have left if they win ("💰 Win at $40 → $60 left · Only paid if you win"). When someone else locks the bid, the other phones show "💰 You still have $100".
 - No bids are accepted in the final 5 seconds of a timed round.
 - **Let the winner bid again** switch (host screen, under the price): OFF by default, so whoever locked in must wait until someone else bids. Turn it ON to let the current winner bid again after you raise the price.
 - If the host raises the price at the same moment a player taps, that tap is rejected. Nobody gets charged a price they didn't see.
