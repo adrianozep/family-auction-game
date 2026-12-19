@@ -358,7 +358,7 @@
             <div class="plist" id="plist"></div>
           </div>
           <div style="display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden">
-            <div class="panelTitle"><span>🏆 Winners</span></div>
+            <div class="panelTitle"><span>🎁 Prizes won</span></div>
             <div class="wlist" id="wlist"></div>
           </div>
         </div>`;
@@ -371,8 +371,8 @@
       ? ws.items.map((it, i) => `<div style="border-left-color:${COLORS[i % COLORS.length]}">${esc(it.text)}</div>`).join('')
       : `<div class="emptyNote" style="grid-column:1/-1;border:0;background:none">No prizes yet. The host adds them.</div>`;
     $('wlist').innerHTML = ws.results.length
-      ? ws.results.slice().reverse().slice(0, 10).map((w) => `<div><span>${w.who ? esc(w.who) : '🎉'}</span><b>${esc(w.text)}</b></div>`).join('')
-      : `<div class="emptyNote" style="border:0">No winners yet</div>`;
+      ? ws.results.slice().reverse().slice(0, 10).map((w) => `<div><b style="text-align:left">🎁 ${esc(w.text)}</b><span>${w.who ? esc(w.who) : ''}</span></div>`).join('')
+      : `<div class="emptyNote" style="border:0">No prizes won yet</div>`;
 
     const stage = $('wheelStage'), cv = $('tvWheel');
     stage.classList.toggle('spinning', !!spinning);
@@ -395,9 +395,9 @@
         if (oldWin) oldWin.remove();
         const d = document.createElement('div');
         d.className = 'wheelWinner'; d.id = 'wheelWinner'; d.dataset.id = ws.spin.id;
-        d.innerHTML = `<div class="lbl">🎡 The wheel has spoken!</div>
-          ${ws.spin.who ? `<div class="who">${esc(ws.spin.who)} wins</div>` : '<div class="who">Winner!</div>'}
-          <div class="prize">${esc(ws.spin.prize)}</div>
+        d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
+          <div class="prize">🎁 ${esc(ws.spin.prize)}</div>
+          <div class="who">${ws.spin.who ? `🎉 ${esc(ws.spin.who)} wins this prize!` : '🎉 You win this prize!'}</div>
           <div class="sub">${ws.items.length} ${ws.items.length === 1 ? 'prize' : 'prizes'} left on the wheel</div>`;
         // let the landed wheel show for a moment before the winner card
         d.style.animationDelay = '0s';

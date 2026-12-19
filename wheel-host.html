@@ -116,7 +116,7 @@
     <div class="card center">
       <div class="wheelWrap"><div class="pointer"></div><canvas id="wheel"></canvas></div>
       <div class="row" style="max-width:520px;margin:14px auto 0">
-        <input id="who" class="grow" maxlength="40" placeholder="Who's spinning? (optional)" autocomplete="off" />
+        <input id="who" class="grow" maxlength="40" placeholder="Who's spinning? (optional, they win the prize)" autocomplete="off" />
       </div>
       <button class="purple spinBtn" id="spinBtn">🎡 SPIN!</button>
       <div class="result hidden" id="result"></div>
@@ -125,8 +125,8 @@
 
     <!-- RIGHT: winners -->
     <div class="card wins">
-      <h3><span>Winners</span><button id="clearWinsBtn" style="padding:4px 8px;font-size:12px">Clear</button></h3>
-      <div id="wins"><div style="color:var(--muted)">No spins yet</div></div>
+      <h3><span>Prizes won</span><button id="clearWinsBtn" style="padding:4px 8px;font-size:12px">Clear</button></h3>
+      <div id="wins"><div style="color:var(--muted)">No prizes won yet</div></div>
     </div>
   </main>
 </section>
@@ -188,7 +188,7 @@
     const b = e.target.closest('button[data-id]'); if (b) socket.emit('wheel:remove', { id: b.dataset.id });
   });
   $('clearBtn').onclick = () => ws && ws.items.length && confirm('Remove every prize from the wheel?') && socket.emit('wheel:clear');
-  $('clearWinsBtn').onclick = () => ws && ws.results.length && confirm('Clear the winners list?') && socket.emit('wheel:clearResults');
+  $('clearWinsBtn').onclick = () => ws && ws.results.length && confirm('Clear the "Prizes won" list?') && socket.emit('wheel:clearResults');
   $('restoreBtn').onclick = () => {
     let saved = []; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]'); } catch (e) {}
     addPrizes(saved);
@@ -232,12 +232,12 @@
     const r = $('result');
     if (ws.spin && ws.spin.done) {
       r.classList.remove('hidden');
-      r.innerHTML = `🎉 ${ws.spin.who ? esc(ws.spin.who) + ' wins' : 'Winner'}: ${esc(ws.spin.prize)}<small>Taken off the wheel. Spin again whenever you're ready.</small>`;
+      r.innerHTML = `🎁 The wheel landed on: ${esc(ws.spin.prize)}<small>${ws.spin.who ? esc(ws.spin.who) + ' wins this prize. ' : ''}It's been taken off the wheel. Spin again whenever you're ready.</small>`;
     } else r.classList.add('hidden');
 
     $('wins').innerHTML = ws.results.length
-      ? ws.results.slice().reverse().map((w) => `<div><span>${w.who ? esc(w.who) : '—'}</span><b>${esc(w.text)}</b></div>`).join('')
-      : '<div style="color:var(--muted)">No spins yet</div>';
+      ? ws.results.slice().reverse().map((w) => `<div><b>🎁 ${esc(w.text)}</b><span>${w.who ? esc(w.who) : ''}</span></div>`).join('')
+      : '<div style="color:var(--muted)">No prizes won yet</div>';
 
     // Wheel drawing / animation
     const cv = $('wheel');

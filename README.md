@@ -99,8 +99,8 @@ Each host screen also has a **📺 Show this game on the TV** button if you want
 ## 🎡 Spin the Wheel
 - Add up to **30 prizes** (30 characters each). Paste a list, one per line, to add many at once. ✕ removes one, **Clear all prizes** removes everything.
 - Optionally type **Who's spinning?**, then press **🎡 SPIN!**
-- The TV shows the wheel spinning with clicking sounds, then a big winner card with a fanfare and confetti. The winning prize is **taken off the wheel automatically**.
-- The **Winners** list keeps track of who won what.
+- The TV shows the wheel spinning with clicking sounds, then lands on a prize with a fanfare and confetti: "🎁 Starbucks $10, 🎉 Tío Beto wins this prize!" That prize is **taken off the wheel automatically**.
+- The **Prizes won** list keeps track of which prizes are gone and who won them.
 - Players' phones aren't needed for the wheel. Anyone already in the auction sees "Watch the TV" until you switch back.
 - Sounds play on the TV. The wheel host screen has a **🔇/🔊 Sound** button if you want sound there too.
 - Your prize list is remembered in your browser. If the free server restarts, a **↩ Put back my last prizes** button appears.
