@@ -1,0 +1,95 @@
+// Bingo: shared pieces for the TV and the Bingo host screen.
+window.Bingo = (() => {
+  const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+  const COLORS = { B: '#4cc9f0', I: '#ff5c7a', N: '#f5f3ff', G: '#2ee59d', O: '#ffc93c' };
+  const letterOf = (n) => (n <= 15 ? 'B' : n <= 30 ? 'I' : n <= 45 ? 'N' : n <= 60 ? 'G' : 'O');
+
+  // Cells are numbered 0-24, left to right, top to bottom. 12 is the FREE space.
+  const col = (c) => [0, 1, 2, 3, 4].map((r) => r * 5 + c);
+  const row = (r) => [0, 1, 2, 3, 4].map((c) => r * 5 + c);
+  const PATTERNS = {
+    line: {
+      name: '5 in a Row',
+      how: 'Any row, column or diagonal',
+      // shown one after another so everyone sees the options
+      frames: [row(2), col(0), [0, 6, 12, 18, 24], row(0), col(3), [4, 8, 12, 16, 20]],
+    },
+    corners: { name: '4 Corners', how: 'Mark all four corners', frames: [[0, 4, 20, 24]] },
+    full: { name: 'Full Card', how: 'Mark every square (blackout)', frames: [Array.from({ length: 25 }, (_, i) => i)] },
+    h: { name: 'Letter H', how: 'Both outside columns plus the middle row', frames: [[...col(0), ...col(4), ...row(2)]] },
+  };
+  const ORDER = ['line', 'corners', 'full', 'h'];
+
+  // Build a 5x5 example card into `el`. Returns a function to stop the animation.
+  function patternCard(el, key, { animate = true } = {}) {
+    const p = PATTERNS[key] || PATTERNS.line;
+    el.innerHTML =
+      LETTERS.map((L) => `<div class="bh" style="color:${COLORS[L]}">${L}</div>`).join('') +
+      Array.from({ length: 25 }, (_, i) => `<div class="bc${i === 12 ? ' free' : ''}" data-i="${i}">${i === 12 ? 'FREE' : ''}</div>`).join('');
+    let f = 0, timer = null;
+    const paint = () => {
+      const on = new Set(p.frames[f % p.frames.length]);
+      el.querySelectorAll('.bc').forEach((c) => c.classList.toggle('on', on.has(Number(c.dataset.i))));
+    };
+    paint();
+    if (animate && p.frames.length > 1) timer = setInterval(() => { f++; paint(); }, 1500);
+    return () => clearInterval(timer);
+  }
+
+  // 75-number board: 5 rows (B I N G O) x 15
+  function board(el, called) {
+    const set = new Set(called);
+    const last = called[called.length - 1];
+    el.innerHTML = LETTERS.map((L, r) => {
+      const nums = Array.from({ length: 15 }, (_, i) => r * 15 + i + 1);
+      return `<div class="brow"><div class="bl" style="background:${COLORS[L]}">${L}</div>${nums
+        .map((n) => `<div class="bn${set.has(n) ? ' hit' : ''}${n === last ? ' last' : ''}">${n}</div>`).join('')}</div>`;
+    }).join('');
+  }
+
+  // A round ball like "B 7"
+  const ball = (n, cls = '') => {
+    const L = letterOf(n);
+    return `<div class="ball ${cls}" style="--bc:${COLORS[L]}"><span class="bL">${L}</span><span class="bN">${n}</span></div>`;
+  };
+
+  // ---- Voice: says "B... 7" the chosen number of times ----
+  let voice = null;
+  function pickVoice() {
+    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    voice =
+      vs.find((v) => /en[-_]US/i.test(v.lang) && /Google|Samantha|Aria|Jenny|Natural/i.test(v.name)) ||
+      vs.find((v) => /en[-_]US/i.test(v.lang)) ||
+      vs.find((v) => /^en/i.test(v.lang)) || null;
+  }
+  if (window.speechSynthesis) {
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  }
+  const SPOKEN = { B: 'B', I: 'I', N: 'N', G: 'G', O: 'O' };
+  function say(n, times) {
+    if (!window.speechSynthesis || !times) return;
+    speechSynthesis.cancel(); // a new call replaces anything still being said
+    const L = letterOf(n);
+    for (let i = 0; i < times; i++) {
+      const u = new SpeechSynthesisUtterance(`${SPOKEN[L]}... ${n}`);
+      if (voice) u.voice = voice;
+      u.rate = 0.85; u.pitch = 1; u.volume = 1;
+      speechSynthesis.speak(u);
+      if (i < times - 1) {
+        const pause = new SpeechSynthesisUtterance(' ');
+        pause.volume = 0; pause.rate = 0.5;
+        speechSynthesis.speak(pause);
+      }
+    }
+  }
+  // Browsers only allow speech after a click; call this from a click handler
+  function unlockVoice() {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  }
+
+  return { LETTERS, COLORS, PATTERNS, ORDER, letterOf, patternCard, board, ball, say, unlockVoice };
+})();

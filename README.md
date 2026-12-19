@@ -88,11 +88,12 @@ Only use this if you'd rather not use Render. Everyone must be on your Wi-Fi.
 4. Everyone scans the QR code on the host screen, types a nickname, and joins.
 5. Press **Start game**, then give out money under "Everyone's money", for example "Set everyone to $500".
 
-## Two games, one link
+## Three games, one link
 Open your link and you'll see **Family Game Night** with:
 - **📺 Open the TV screen:** open this on the TV once. It switches games on its own.
 - **🔨 Auction Night host controls:** the auction (needs your host key). Opening it puts the auction on the TV.
 - **🎡 Spin the Wheel host controls:** no login needed. Opening it puts the wheel on the TV.
+- **🅱️ Bingo host controls:** no login needed. Opening it puts Bingo on the TV.
 
 Each host screen also has a **📺 Show this game on the TV** button if you want to switch back.
 
@@ -104,6 +105,17 @@ Each host screen also has a **📺 Show this game on the TV** button if you want
 - Players' phones aren't needed for the wheel. Anyone already in the auction sees "Watch the TV" until you switch back.
 - Sounds play on the TV. The wheel host screen has a **🔇/🔊 Sound** button if you want sound there too.
 - Your prize list is remembered in your browser. If the free server restarts, a **↩ Put back my last prizes** button appears.
+
+## 🅱️ Bingo
+Players use their own bingo cards; you call the numbers from **🅱️ Bingo host controls** (no login).
+- **🔄 Start a new round:** puts all 75 numbers back (B 1–15, I 16–30, N 31–45, G 46–60, O 61–75) and shuffles them.
+- **How to win:** pick **5 in a Row**, **4 Corners**, **Full Card** or **Letter H**. The TV shows an example card so everyone knows what to look for.
+- **📣 Call next number** (or press the space bar): picks a random number that hasn't been called. The TV shows it big, lights it up on the 75-number board, and says it out loud ("B… 7").
+- **Say each number: Off / 1× / 2× / 3×:** how many times the TV says each number. Off means silent.
+- **🔁 Say it again** repeats the last number. **↩ Undo last call** takes back a number called by mistake.
+- **🎉 BINGO!:** after you check the card, press it (type who won if you like). The TV plays the fanfare with confetti.
+- **↩ Oops, not a Bingo! Back to the game:** if someone called Bingo by mistake, this returns to the same game with all called numbers kept. Calling the next number does the same.
+- The TV's voice uses the browser's built-in speech. Click the TV screen once when you open it so sound is allowed.
 
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.

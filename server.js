@@ -69,6 +69,8 @@ app.get('/play.html', sendPage('play.html'));
 app.get('/sfx.js', sendPage('sfx.js'));
 app.get(['/wheel', '/wheel-host.html'], sendPage('wheel-host.html'));
 app.get('/wheel.js', sendPage('wheel.js'));
+app.get(['/bingo', '/bingo-host.html'], sendPage('bingo-host.html'));
+app.get('/bingo.js', sendPage('bingo.js'));
 app.get('/api/host-status', (req, res) => res.set('Cache-Control', 'no-store').json({ hasKey: !!HOST_KEY }));
 app.get('/qr.png', async (req, res) => {
   try {
@@ -102,8 +104,102 @@ const wheel = {
 let wheelTimer = null;
 const cleanPrize = (t) => Array.from(String(t || '').replace(/\s+/g, ' ').trim()).slice(0, WHEEL_ITEM_MAX).join('').trim();
 const wheelSpinning = () => wheel.spin && !wheel.spin.done;
+// Switch what the TV shows and tell every screen
+const GAMES = ['auction', 'wheel', 'bingo'];
+function setActiveGame(g) {
+  if (!GAMES.includes(g)) return;
+  if (activeGame !== g) {
+    activeGame = g;
+    fx('switchGame', { game: g });
+  }
+  broadcast();
+  broadcastWheel();
+  broadcastBingo();
+}
+
+// ---------------- Bingo state ----------------
+const BINGO_PATTERNS = ['line', 'corners', 'full', 'h'];
+const bingoLetter = (n) => (n <= 15 ? 'B' : n <= 30 ? 'I' : n <= 45 ? 'N' : n <= 60 ? 'G' : 'O');
+function shuffledBag() {
+  const a = Array.from({ length: 75 }, (_, i) => i + 1);
+  for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const bingo = {
+  round: 1,
+  pattern: 'line',
+  repeat: 2, // how many times the TV says each number: 0 (off) to 3
+  bag: shuffledBag(),
+  called: [], // numbers in the order they were called
+  winner: null, // { who, at }
+  callId: 0,
+};
+function broadcastBingo() {
+  io.to(['tv', 'host', 'wheelhost', 'bingohost']).emit('bingoState', {
+    round: bingo.round,
+    pattern: bingo.pattern,
+    repeat: bingo.repeat,
+    called: bingo.called,
+    left: bingo.bag.length,
+    winner: bingo.winner,
+    callId: bingo.callId,
+    activeGame,
+    serverNow: Date.now(),
+  });
+}
+
+// Bingo controls (no login needed, like the wheel)
+function registerBingo(socket) {
+  const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastBingo(); };
+  socket.on('bingo:showOnTv', () => setActiveGame('bingo'));
+  socket.on('bingo:newRound', act(() => {
+    bingo.round += 1;
+    bingo.bag = shuffledBag();
+    bingo.called = [];
+    bingo.winner = null;
+    bingo.callId += 1;
+    setActiveGame('bingo');
+    fx('bingoNew', { round: bingo.round });
+  }));
+  socket.on('bingo:pattern', act(({ pattern }) => {
+    if (!BINGO_PATTERNS.includes(pattern)) return;
+    bingo.pattern = pattern;
+    fx('bingoPattern', { pattern });
+  }));
+  socket.on('bingo:repeat', act(({ times }) => {
+    const t = Math.round(Number(times));
+    if (t >= 0 && t <= 3) bingo.repeat = t;
+  }));
+  socket.on('bingo:next', act(() => {
+    if (!bingo.bag.length) return hostToast(socket, 'All 75 numbers have been called');
+    if (bingo.winner) bingo.winner = null; // keep playing after a bingo
+    const n = bingo.bag.pop();
+    bingo.called.push(n);
+    bingo.callId += 1;
+    if (activeGame !== 'bingo') setActiveGame('bingo');
+    fx('bingoCall', { n, letter: bingoLetter(n), repeat: bingo.repeat, callId: bingo.callId });
+  }));
+  socket.on('bingo:sayAgain', act(() => {
+    const n = bingo.called[bingo.called.length - 1];
+    if (!n) return;
+    fx('bingoCall', { n, letter: bingoLetter(n), repeat: Math.max(1, bingo.repeat), again: true, callId: bingo.callId });
+  }));
+  socket.on('bingo:undo', act(() => {
+    const n = bingo.called.pop();
+    if (!n) return;
+    bingo.bag.splice(crypto.randomInt(bingo.bag.length + 1), 0, n); // back into the bag at a random spot
+    bingo.callId += 1;
+    hostToast(socket, `Took back ${bingoLetter(n)} ${n}`);
+  }));
+  socket.on('bingo:winner', act(({ who }) => {
+    bingo.winner = { who: cleanName(who || ''), at: Date.now() };
+    fx('bingoWin', { who: bingo.winner.who });
+  }));
+  socket.on('bingo:dismissWinner', act(() => { bingo.winner = null; }));
+}
+
 function broadcastWheel() {
-  io.to(['tv', 'host', 'wheelhost']).emit('wheelState', {
+  io.to(['tv', 'host', 'wheelhost', 'bingohost']).emit('wheelState', {
     items: wheel.items,
     restAngle: wheel.restAngle,
     spin: wheel.spin,
@@ -153,7 +249,7 @@ const isLive = () => round && (round.state === 'open' || round.state === 'locked
 const isFrozen = () => isLive() && round.endsAt && round.endsAt - Date.now() <= FREEZE_MS;
 
 // Sound / animation cues for the TV and host screens
-const fx = (type, data = {}) => io.to(['tv', 'host', 'wheelhost']).emit('fx', { type, ...data });
+const fx = (type, data = {}) => io.to(['tv', 'host', 'wheelhost', 'bingohost']).emit('fx', { type, ...data });
 
 // ---------------- Timer ----------------
 function clearTimer() {
@@ -290,7 +386,8 @@ function registerWheel(socket) {
   socket.on('wheel:spin', won(({ who }) => {
     if (wheelSpinning()) return;
     if (!wheel.items.length) return hostToast(socket, 'Add at least one prize first');
-    if (activeGame !== 'wheel') { activeGame = 'wheel'; }
+    setActiveGame('wheel');
+    fx('wheelStart');
     const n = wheel.items.length;
     const seg = (Math.PI * 2) / n;
     const winnerIndex = crypto.randomInt(n);
@@ -327,10 +424,7 @@ function registerWheel(socket) {
     }, SPIN_MS);
   }));
 
-  socket.on('wheel:showOnTv', () => {
-    if (activeGame !== 'wheel') { activeGame = 'wheel'; fx('switchGame', { game: 'wheel' }); broadcast(); }
-    broadcastWheel();
-  });
+  socket.on('wheel:showOnTv', () => setActiveGame('wheel'));
 }
 
 // ---------------- Sockets ----------------
@@ -342,6 +436,15 @@ io.on('connection', (socket) => {
     socket.join('tv');
     broadcast();
     broadcastWheel();
+    broadcastBingo();
+    return;
+  }
+
+  // ===== BINGO HOST (no login needed) =====
+  if (auth.role === 'bingohost') {
+    socket.join('bingohost');
+    registerBingo(socket);
+    broadcastBingo();
     return;
   }
 
@@ -415,14 +518,7 @@ io.on('connection', (socket) => {
     });
 
     // Which game is on the TV
-    on('host:showGame', ({ game: g }) => {
-      if (g !== 'auction' && g !== 'wheel') return;
-      if (activeGame !== g) {
-        activeGame = g;
-        fx('switchGame', { game: g });
-      }
-      broadcastWheel();
-    });
+    on('host:showGame', ({ game: g }) => setActiveGame(g));
 
     registerWheel(socket);
 

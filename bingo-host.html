@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bingo — Host · Family Game Night</title>
+<style>
+  :root {
+    --bg: #14112b; --card: #221d45; --card2: #2b255a; --line: #3a3370; --text: #f5f3ff; --muted: #a59fd6;
+    --gold: #ffc93c; --green: #2ee59d; --red: #ff5c7a; --blue: #4cc9f0; --pink: #ff7ab8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .hidden { display: none !important; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; padding: 10px 14px; font-weight: 700;
+    background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .gold { background: var(--gold); color: #1a1530; border-color: transparent; }
+  .green { background: var(--green); color: #0f2a1f; border-color: transparent; }
+  .red { background: var(--red); color: #2b0a12; border-color: transparent; }
+  .pink { background: var(--pink); color: #2b0a1c; border-color: transparent; }
+  input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #17133a; color: var(--text); outline: none; min-width: 0; }
+  input:focus { border-color: var(--gold); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--card);
+    border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
+  .brand { font-size: 22px; font-weight: 900; }
+  .brand span { color: var(--gold); }
+  .gameTag { display: inline-block; margin-left: 10px; padding: 5px 12px; border-radius: 99px; background: var(--pink); color: #2b0a1c;
+    font-size: 14px; font-weight: 900; vertical-align: middle; }
+  .onTv { padding: 6px 12px; border-radius: 99px; font-weight: 800; font-size: 13px; background: var(--green); color: #0f2a1f; }
+  main { display: grid; grid-template-columns: 330px 1fr 430px; gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr 1fr; } .center { grid-column: 1 / -1; order: -1; } }
+  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; }
+  .card h3 b { color: var(--text); letter-spacing: 0; font-size: 16px; }
+  .sect { margin-top: 18px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+  /* pattern picker */
+  .patterns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; }
+  .pat.on { background: var(--gold); color: #1a1530; border-color: transparent; }
+  .mini { display: grid; grid-template-columns: repeat(5, 10px); gap: 2px; }
+  .mini i { width: 10px; height: 10px; border-radius: 2px; background: rgba(255,255,255,.18); }
+  .mini i.on { background: var(--pink); }
+  .pat.on .mini i { background: rgba(0,0,0,.15); }
+  .pat.on .mini i.on { background: #1a1530; }
+
+  .chips { display: flex; gap: 6px; }
+  .chips button { flex: 1; }
+  .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
+
+  /* center */
+  .center { text-align: center; }
+  .nowLbl { color: var(--muted); letter-spacing: 3px; text-transform: uppercase; font-size: 13px; }
+  .ball { --bc: #fff; width: 190px; height: 190px; border-radius: 50%; margin: 10px auto; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--bc) 60%);
+    box-shadow: inset -10px -14px 0 rgba(0,0,0,.18), 0 10px 0 rgba(0,0,0,.25); color: #14112b; }
+  .ball .bL { font-size: 46px; font-weight: 900; line-height: 1; }
+  .ball .bN { font-size: 76px; font-weight: 900; line-height: .95; }
+  .ball.empty { --bc: #3a3370; color: var(--muted); }
+  .ball.empty .bN { font-size: 24px; }
+  .ball.sm { width: 46px; height: 46px; margin: 0; box-shadow: inset -3px -4px 0 rgba(0,0,0,.18); flex: none; }
+  .ball.sm .bL { font-size: 12px; } .ball.sm .bN { font-size: 18px; }
+  .counts { color: var(--muted); }
+  .counts b { color: var(--text); }
+  .callBtn { width: 100%; max-width: 520px; font-size: 26px; padding: 20px; border-radius: 16px; margin-top: 12px; }
+  .bingoBox { margin: 18px auto 0; max-width: 520px; border: 2px dashed var(--line); border-radius: 14px; padding: 12px; }
+  .winner { margin: 18px auto 0; max-width: 520px; background: rgba(255,122,184,.15); border: 2px solid var(--pink); border-radius: 14px; padding: 14px;
+    font-size: 22px; font-weight: 900; }
+
+  /* board */
+  .boardEl { display: flex; flex-direction: column; gap: 4px; }
+  .brow { display: grid; grid-template-columns: 28px repeat(15, 1fr); gap: 3px; }
+  .bl { border-radius: 6px; color: #14112b; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .bn { aspect-ratio: 1; border-radius: 6px; background: #17133a; color: #6d67a3; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; }
+  .bn.hit { background: var(--gold); color: #1a1530; }
+  .bn.last { background: var(--pink); color: #2b0a1c; outline: 2px solid #fff; }
+  .recent { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+  #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; }
+  #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="conn" class="hidden">Disconnected from server — reconnecting…</div>
+
+<div class="top">
+  <div>
+    <span class="brand">Family Game <span>Night</span></span>
+    <span class="gameTag">🅱️ Bingo</span>
+  </div>
+  <div class="row">
+    <span class="onTv hidden" id="onTv">📺 On the TV now</span>
+    <button class="green hidden" id="showOnTv">📺 Show this game on the TV</button>
+    <button id="soundBtn">🔇 Voice off here</button>
+    <a href="/tv" target="_blank" style="text-decoration:none"><button>Open TV screen</button></a>
+    <a href="/" style="text-decoration:none"><button>🏠 Home</button></a>
+  </div>
+</div>
+
+<main>
+  <!-- LEFT: round settings -->
+  <div class="card">
+    <h3><span>Round</span><b id="roundNo">1</b></h3>
+    <button class="gold" id="newRoundBtn" style="width:100%;font-size:18px;padding:14px">🔄 Start a new round</button>
+    <div class="hint">Puts all 75 numbers back and shuffles them.</div>
+
+    <div class="sect">
+      <h3><span>How to win</span></h3>
+      <div class="patterns" id="patterns"></div>
+      <div class="hint">The TV shows an example card so everyone knows what to look for.</div>
+    </div>
+
+    <div class="sect">
+      <h3><span>Say each number</span></h3>
+      <div class="chips" id="repeatChips">
+        <button data-times="0">Off</button>
+        <button data-times="1">1×</button>
+        <button data-times="2">2×</button>
+        <button data-times="3">3×</button>
+      </div>
+      <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
+    </div>
+  </div>
+
+  <!-- CENTER: calling -->
+  <div class="card center">
+    <div class="nowLbl">Now calling</div>
+    <div id="nowBall"></div>
+    <div class="counts"><b id="calledCount">0</b> called · <b id="leftCount">75</b> left</div>
+    <button class="pink callBtn" id="nextBtn">📣 Call next number</button>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button id="againBtn">🔁 Say it again</button>
+      <button id="undoBtn">↩ Undo last call</button>
+    </div>
+    <div class="hint">Tip: press the space bar to call the next number.</div>
+
+    <div class="bingoBox" id="bingoBox">
+      <div class="row">
+        <input id="who" class="grow" maxlength="40" placeholder="Who got Bingo? (optional)" autocomplete="off" />
+        <button class="gold" id="bingoBtn">🎉 BINGO!</button>
+      </div>
+      <div class="hint">Check their card against the board, then press BINGO! to celebrate on the TV.</div>
+    </div>
+    <div class="winner hidden" id="winner">
+      <div id="winnerTxt"></div>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button id="keepBtn">↩ Oops, not a Bingo! Back to the game</button>
+        <button class="gold" id="winNewBtn">🔄 New round</button>
+      </div>
+      <div class="hint">Called by mistake? Go back to the same game. Every number already called stays called.</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: board -->
+  <div class="card">
+    <h3><span>Called numbers</span></h3>
+    <div class="boardEl" id="board"></div>
+    <div class="sect">
+      <h3><span>Last called</span></h3>
+      <div class="recent" id="recent"></div>
+    </div>
+  </div>
+</main>
+
+<div id="toast" class="hidden"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/sfx.js"></script>
+<script src="/bingo.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2400);
+  }
+
+  // Pattern buttons with tiny example grids
+  $('patterns').innerHTML = Bingo.ORDER.map((k) => {
+    const on = new Set(Bingo.PATTERNS[k].frames[0]);
+    return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${Bingo.PATTERNS[k].name}</button>`;
+  }).join('');
+
+  // ---- Connect (no login needed) ----
+  let bs = null, askedForTv = false, connected = false;
+  const socket = io({ auth: { role: 'bingohost' } });
+  socket.on('connect', () => { connected = true; $('conn').classList.add('hidden'); });
+  socket.on('disconnect', () => { if (connected) $('conn').classList.remove('hidden'); });
+  socket.on('toast', toast);
+  socket.on('bingoState', (s) => {
+    bs = s;
+    // Opening Bingo's host controls puts Bingo on the TV
+    if (!askedForTv) { askedForTv = true; socket.emit('bingo:showOnTv'); }
+    render();
+  });
+  socket.on('fx', (f) => {
+    if (!hostSound) return;
+    if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, f.repeat), 450); }
+    if (f.type === 'bingoWin') SFX.play('bingoWin');
+    if (f.type === 'bingoNew') SFX.play('bingoNew');
+  });
+
+  // Host-screen voice is off by default (the TV does the talking)
+  let hostSound = false;
+  try { hostSound = localStorage.getItem('bingoHostSound') === '1'; } catch (e) {}
+  const paintSound = () => { SFX.setMuted(!hostSound); $('soundBtn').textContent = hostSound ? '🔊 Voice on here' : '🔇 Voice off here'; };
+  $('soundBtn').onclick = () => { hostSound = !hostSound; try { localStorage.setItem('bingoHostSound', hostSound ? '1' : '0'); } catch (e) {} SFX.unlock(); Bingo.unlockVoice(); paintSound(); };
+  paintSound();
+  document.addEventListener('click', () => { SFX.unlock(); }, { once: true });
+
+  // ---- Controls ----
+  $('patterns').addEventListener('click', (e) => { const b = e.target.closest('[data-pat]'); if (b) socket.emit('bingo:pattern', { pattern: b.dataset.pat }); });
+  $('repeatChips').addEventListener('click', (e) => { const b = e.target.closest('[data-times]'); if (b) socket.emit('bingo:repeat', { times: Number(b.dataset.times) }); });
+  const newRound = () => {
+    if (bs && bs.called.length && !bs.winner && !confirm('Start a new round? All numbers go back in and get shuffled.')) return;
+    socket.emit('bingo:newRound'); $('who').value = '';
+  };
+  $('newRoundBtn').onclick = newRound;
+  $('winNewBtn').onclick = () => { socket.emit('bingo:newRound'); $('who').value = ''; };
+  $('nextBtn').onclick = () => socket.emit('bingo:next');
+  $('againBtn').onclick = () => socket.emit('bingo:sayAgain');
+  $('undoBtn').onclick = () => bs && bs.called.length && confirm(`Take back the last number (${Bingo.letterOf(bs.called[bs.called.length - 1])} ${bs.called[bs.called.length - 1]})?`) && socket.emit('bingo:undo');
+  $('bingoBtn').onclick = () => socket.emit('bingo:winner', { who: $('who').value });
+  $('keepBtn').onclick = () => socket.emit('bingo:dismissWinner');
+  $('showOnTv').onclick = () => socket.emit('bingo:showOnTv');
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); $('nextBtn').click(); }
+  });
+
+  // ---- Render ----
+  function render() {
+    if (!bs) return;
+    $('onTv').classList.toggle('hidden', bs.activeGame !== 'bingo');
+    $('showOnTv').classList.toggle('hidden', bs.activeGame === 'bingo');
+    $('roundNo').textContent = bs.round;
+    document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b.dataset.pat === bs.pattern));
+    document.querySelectorAll('#repeatChips button').forEach((b) => b.classList.toggle('on', Number(b.dataset.times) === bs.repeat));
+    const last = bs.called[bs.called.length - 1];
+    $('nowBall').innerHTML = last ? Bingo.ball(last) : `<div class="ball empty"><span class="bN">Ready!</span></div>`;
+    $('calledCount').textContent = bs.called.length;
+    $('leftCount').textContent = bs.left;
+    $('nextBtn').disabled = !bs.left;
+    $('nextBtn').textContent = bs.left ? (bs.called.length ? '📣 Call next number' : '📣 Call the first number') : 'All 75 numbers called';
+    $('againBtn').disabled = !last; $('undoBtn').disabled = !last;
+    Bingo.board($('board'), bs.called);
+    $('recent').innerHTML = bs.called.slice(-10).reverse().map((n) => Bingo.ball(n, 'sm')).join('') || '<span class="hint">Nothing called yet</span>';
+    $('winner').classList.toggle('hidden', !bs.winner);
+    $('bingoBox').classList.toggle('hidden', !!bs.winner);
+    if (bs.winner) $('winnerTxt').textContent = `🎉 BINGO${bs.winner.who ? ' for ' + bs.winner.who : ''}!`;
+  }
+</script>
+</body>
+</html>

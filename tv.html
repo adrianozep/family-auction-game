@@ -114,6 +114,51 @@
   .wlist b { color: var(--gold); text-align: right; }
   .emptyNote { color: var(--muted); font-size: 2.2vh; }
 
+  .gameTag.bingo { background: #ff7ab8; color: #2b0a1c; }
+
+  /* Bingo */
+  .bingomode { grid-template-columns: 34% 1fr; }
+  .bingoRight { display: flex; flex-direction: column; gap: 2.5vh; min-height: 0; }
+  .nowLbl { font-size: 2.4vh; letter-spacing: .6vh; text-transform: uppercase; color: var(--muted); text-align: center; }
+  .bigBallWrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; }
+  .ball { --bc: #fff; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #14112b;
+    background: radial-gradient(circle at 35% 30%, #fff 0 16%, var(--bc) 62%); box-shadow: inset -1.2vh -1.6vh 0 rgba(0,0,0,.18), 0 1.2vh 0 rgba(0,0,0,.3); }
+  .ball .bL { font-weight: 900; line-height: 1; } .ball .bN { font-weight: 900; line-height: .92; }
+  .ball.big { width: min(44vh, 27vw); height: min(44vh, 27vw); }
+  .ball.big .bL { font-size: min(10vh, 6vw); } .ball.big .bN { font-size: min(19vh, 11.5vw); }
+  .ball.big.empty { --bc: #3a3370; color: var(--muted); } .ball.big.empty .bN { font-size: 4vh; text-align: center; }
+  .ball.sm { width: 7.5vh; height: 7.5vh; box-shadow: inset -.4vh -.6vh 0 rgba(0,0,0,.18); }
+  .ball.sm .bL { font-size: 1.8vh; } .ball.sm .bN { font-size: 3vh; }
+  .ball.pop { animation: ballPop .7s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes ballPop { 0% { transform: scale(.2) rotate(-90deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+  .prevRow { display: flex; gap: 1vw; justify-content: center; min-height: 7.5vh; }
+  .bcount { font-size: 2.4vh; color: var(--muted); } .bcount b { color: var(--text); }
+  .patPanel { display: flex; gap: 3vw; align-items: center; }
+  .patCard { display: grid; grid-template-columns: repeat(5, 5.2vh); grid-auto-rows: 5.2vh; gap: .6vh; flex: none; }
+  .patCard .bh { display: flex; align-items: center; justify-content: center; font-size: 3.6vh; font-weight: 900; }
+  .patCard .bc { border-radius: .8vh; background: #2a2459; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center;
+    font-size: 1.2vh; font-weight: 900; color: var(--muted); transition: background .3s; }
+  .patCard .bc.on { background: #ff7ab8; border-color: #ff7ab8; box-shadow: 0 0 1.5vh rgba(255,122,184,.6); }
+  .patCard .bc.free { color: var(--text); }
+  .patCard .bc.free.on { color: #2b0a1c; }
+  .patTxt .k { font-size: 2.2vh; letter-spacing: .5vh; text-transform: uppercase; color: var(--muted); }
+  .patTxt .n { font-size: 7vh; font-weight: 900; color: #ff7ab8; line-height: 1.05; }
+  .patTxt .h { font-size: 2.8vh; color: var(--text); margin-top: 1vh; }
+  .patTxt .r { font-size: 2.2vh; color: var(--muted); margin-top: 1.5vh; }
+  .tvBoard { display: flex; flex-direction: column; gap: .7vh; }
+  .tvBoard .brow { display: grid; grid-template-columns: 5vh repeat(15, 1fr); gap: .5vh; }
+  .tvBoard .bl { border-radius: .8vh; color: #14112b; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 3vh; }
+  .tvBoard .bn { height: 5.4vh; border-radius: .8vh; background: #1d1840; color: #4d4880; display: flex; align-items: center; justify-content: center;
+    font-size: 2.4vh; font-weight: 800; }
+  .tvBoard .bn.hit { background: var(--gold); color: #1a1530; }
+  .tvBoard .bn.last { background: #ff7ab8; color: #2b0a1c; box-shadow: 0 0 2vh rgba(255,122,184,.8); }
+  #bingoWin { position: fixed; inset: 0; z-index: 19; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10,8,28,.9); text-align: center; gap: 2vh; }
+  #bingoWin .t1 { font-size: 26vh; font-weight: 900; color: #ff7ab8; line-height: 1; animation: slam .6s; letter-spacing: -.5vh;
+    text-shadow: 0 1.2vh 0 rgba(0,0,0,.4); }
+  #bingoWin .t2 { font-size: 7vh; font-weight: 900; color: var(--lime); }
+  #bingoWin .t3 { font-size: 2.6vh; color: var(--muted); }
+
   /* Name wall */
   .wall { flex: 1; display: grid; gap: .8vh; align-content: start; min-height: 0; padding: .6vh; }
   .chip { border-radius: 1.2vh; background: #2a2459; border: 1px solid var(--line); display: flex; flex-direction: column;
@@ -175,11 +220,13 @@
 </div>
 
 <div id="flash" class="hidden"></div>
+<div id="bingoWin" class="hidden"></div>
 <canvas id="confetti"></canvas>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/sfx.js"></script>
 <script src="/wheel.js"></script>
+<script src="/bingo.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => '$' + Number(n).toLocaleString();
@@ -206,6 +253,7 @@
   $('fsBtn').onclick = toggleFs;
   $('startOverlay').onclick = () => {
     SFX.unlock();
+    Bingo.unlockVoice();
     $('startOverlay').classList.add('hidden');
     enterFs();
   };
@@ -225,7 +273,7 @@
     knownIds = newIds; firstState = false;
     state = s;
     curGame = s.activeGame || 'auction';
-    if (curGame === 'wheel') renderWheelView(); else render(freshIds);
+    if (curGame === 'auction') { leaveBingo(); render(freshIds); } else renderAll();
   });
   // ---- Spin the Wheel ----
   let ws = null, curGame = 'auction', wheelAnimId = null, stopWheel = null;
@@ -234,13 +282,33 @@
     curGame = w.activeGame;
     renderAll();
   });
+  let bs = null, stopPattern = null, patKey = null, lastCallId = null;
+  socket.on('bingoState', (b) => {
+    bs = b; clockOffset = b.serverNow - Date.now();
+    curGame = b.activeGame;
+    renderAll();
+  });
+  function leaveBingo() {
+    $('bingoWin').classList.add('hidden');
+    if (stopPattern) { stopPattern(); stopPattern = null; }
+    patKey = null;
+  }
   function renderAll() {
+    if (curGame !== 'bingo') leaveBingo();
     if (curGame === 'wheel') renderWheelView();
+    else if (curGame === 'bingo') renderBingoView();
     else if (state) render();
   }
 
   socket.on('fx', (f) => {
     switch (f.type) {
+      case 'bingoCall':
+        SFX.play('bingoBall');
+        setTimeout(() => Bingo.say(f.n, f.repeat), 450);
+        break;
+      case 'bingoWin':
+        SFX.play('bingoWin'); setTimeout(confetti, 200); setTimeout(confetti, 1800);
+        break;
       case 'wheelWin':
         SFX.play('wheelWin'); setTimeout(confetti, 150);
         break;
@@ -412,6 +480,66 @@
       Wheel.draw(cv, ws.items, ws.restAngle);
     }
   }
+  function renderBingoView() {
+    if (!bs) return;
+    if (stopWheel) { stopWheel(); stopWheel = null; wheelAnimId = null; }
+    $('gameTag').textContent = '🅱️ Bingo'; $('gameTag').className = 'gameTag bingo';
+    $('miniQr').classList.add('hidden'); $('joinMini').classList.add('hidden');
+    if (view !== 'bingo') {
+      view = 'bingo'; lastPrice = null; patKey = null; lastCallId = null;
+      const b = $('body');
+      b.className = 'body bingomode';
+      b.innerHTML = `
+        <div class="panel">
+          <div class="nowLbl">Now calling</div>
+          <div class="bigBallWrap">
+            <div id="bigBall"></div>
+            <div class="bcount" id="bcount"></div>
+          </div>
+          <div class="nowLbl" style="margin-bottom:1.2vh">Previous</div>
+          <div class="prevRow" id="prevRow"></div>
+        </div>
+        <div class="bingoRight">
+          <div class="panel" style="flex:none">
+            <div class="patPanel">
+              <div class="patCard" id="patCard"></div>
+              <div class="patTxt"><div class="k">How to win this round</div><div class="n" id="patName"></div><div class="h" id="patHow"></div>
+                <div class="r" id="roundTxt"></div></div>
+            </div>
+          </div>
+          <div class="panel" style="flex:1;justify-content:center"><div class="tvBoard" id="tvBoard"></div></div>
+        </div>`;
+    }
+    // pattern example card
+    if (patKey !== bs.pattern) {
+      if (stopPattern) stopPattern();
+      patKey = bs.pattern;
+      stopPattern = Bingo.patternCard($('patCard'), bs.pattern);
+      $('patName').textContent = Bingo.PATTERNS[bs.pattern].name;
+      $('patHow').textContent = Bingo.PATTERNS[bs.pattern].how;
+    }
+    $('roundTxt').textContent = `Round ${bs.round}`;
+    const last = bs.called[bs.called.length - 1];
+    if (lastCallId !== bs.callId) {
+      lastCallId = bs.callId;
+      $('bigBall').innerHTML = last ? Bingo.ball(last, 'big pop')
+        : `<div class="ball big empty"><span class="bN">Get your<br>cards ready!</span></div>`;
+    }
+    $('bcount').innerHTML = `<b>${bs.called.length}</b> called · <b>${bs.left}</b> left`;
+    $('prevRow').innerHTML = bs.called.slice(-6, -1).reverse().map((n) => Bingo.ball(n, 'sm')).join('');
+    Bingo.board($('tvBoard'), bs.called);
+    // BINGO! celebration stays up until the host keeps playing or starts a new round
+    const w = $('bingoWin');
+    if (bs.winner) {
+      if (w.dataset.at !== String(bs.winner.at)) {
+        w.dataset.at = String(bs.winner.at);
+        w.innerHTML = `<div class="t1">BINGO!</div>${bs.winner.who ? `<div class="t2">🎉 ${esc(bs.winner.who)} 🎉</div>` : ''}
+          <div class="t3">${Bingo.PATTERNS[bs.pattern].name} · Round ${bs.round}</div>`;
+      }
+      w.classList.remove('hidden');
+    } else w.classList.add('hidden');
+  }
+
   window.addEventListener('resize', () => { if (view === 'wheel' && !(ws && ws.spin && !ws.spin.done)) renderWheelView(); });
 
   function buildLayout() {

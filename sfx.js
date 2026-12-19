@@ -68,6 +68,22 @@ window.SFX = (() => {
       [1046, 1318, 1568].forEach((f) => tone(f, 0.45, 1.3, { type: 'triangle', vol: 0.22 }));
       tone(2093, 0.55, 1.0, { type: 'sine', vol: 0.15 });
     },
+    bingoBall() {
+      tone(1568, 0, 0.12, { type: 'sine', vol: 0.35 });
+      tone(2093, 0.1, 0.35, { type: 'sine', vol: 0.3 });
+    },
+    bingoNew() {
+      for (let i = 0; i < 10; i++) noise(i * 0.05, 0.05, 0.35, 1500 + (i % 3) * 600);
+      [523, 784, 1046].forEach((f, i) => tone(f, 0.55 + i * 0.1, 0.25, { type: 'triangle', vol: 0.3 }));
+    },
+    bingoPattern() {
+      tone(988, 0, 0.12, { type: 'triangle', vol: 0.3 });
+      tone(1318, 0.1, 0.2, { type: 'triangle', vol: 0.3 });
+    },
+    bingoWin() {
+      [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.12, 0.3, { type: 'square', vol: 0.2 }));
+      [1046, 1318, 1568, 2093].forEach((f) => tone(f, 0.9, 1.5, { type: 'triangle', vol: 0.2 }));
+    },
     wheelStart() {
       tone(200, 0, 0.5, { type: 'sawtooth', vol: 0.12, to: 900 });
       noise(0, 0.4, 0.3, 2500);

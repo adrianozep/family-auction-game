@@ -226,6 +226,10 @@
     const st = $('stage');
     const r = state.round;
 
+    if (state.activeGame === 'bingo') {
+      st.innerHTML = `<div class="msg">🅱️ Bingo time!</div><div class="muted">Watch the TV for the numbers. The auction will be back here when the host switches back.</div>`;
+      return;
+    }
     if (state.activeGame === 'wheel') {
       st.innerHTML = `<div class="msg">🎡 Spin the Wheel time!</div><div class="muted">Watch the TV. The auction will be back here when the host switches back.</div>`;
       return;
