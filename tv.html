@@ -658,7 +658,8 @@
     if (!list.length) { wall.style.gridTemplateColumns = '1fr'; wall.innerHTML = `<div class="waiting" style="text-align:center;margin-top:4vh">No one yet — scan the code!</div>`; return; }
 
     // Fit every name in the panel
-    const W = wall.clientWidth, H = wall.clientHeight, n = list.length, gap = window.innerHeight * 0.008;
+    const pad = parseFloat(getComputedStyle(wall).paddingTop) || 0;
+    const W = wall.clientWidth - pad * 2, H = wall.clientHeight - pad * 2, n = list.length, gap = window.innerHeight * 0.008;
     let cols = Math.max(1, Math.ceil(Math.sqrt((n * W) / (H * 2.6))));
     let rows = Math.ceil(n / cols);
     while ((H - gap * (rows - 1)) / rows < 28 && cols < 14) { cols++; rows = Math.ceil(n / cols); }

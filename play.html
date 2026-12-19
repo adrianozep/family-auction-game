@@ -296,6 +296,9 @@
     const note = `<span class="note">This is how much you'll have left if you win the bid. Money only comes out if you win.</span>`;
     if (iLead) {
       projHtml = `<div class="proj">💰 You're winning: if it ends at <b>${fmt(r.leader.amount)}</b>, you'll have <b>${fmt(me.money - r.leader.amount)}</b> left${note}</div>`;
+    } else if (r.state === 'locked' && r.leader) {
+      // someone else locked the bid: their money hasn't changed
+      projHtml = `<div class="proj">💰 Since you didn't win the last bid, you still have <b>${fmt(me.money)}</b>.</div>`;
     } else if (me.money >= r.current) {
       projHtml = `<div class="proj">💰 If you win at <b>${fmt(r.current)}</b>, you'll have <b>${fmt(me.money - r.current)}</b> left${note}</div>`;
     }
