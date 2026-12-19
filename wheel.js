@@ -77,15 +77,10 @@ window.Wheel = (() => {
       setFont();
       while (ctx.measureText(items[i].text).width > maxW && fp > fontPx * 0.6) { fp -= 1; setFont(); }
       const label = fitText(ctx, items[i].text, maxW);
+      // Labels are fixed to their slice and turn with the wheel, so they never jump or flip mid-spin
       ctx.textBaseline = 'middle';
-      if (Math.cos(mid) < 0) {
-        // left half of the wheel: flip so the words read the right way up
-        ctx.rotate(Math.PI); ctx.textAlign = 'left';
-        ctx.fillText(label, -(R - size * 0.03), 0);
-      } else {
-        ctx.textAlign = 'right';
-        ctx.fillText(label, R - size * 0.03, 0);
-      }
+      ctx.textAlign = 'right';
+      ctx.fillText(label, R - size * 0.03, 0);
       ctx.restore();
     }
     // hub
