@@ -69,6 +69,7 @@
   .ring .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900;
     font-size: 4.5vh; font-variant-numeric: tabular-nums; }
   .timer.warn .txt { color: var(--gold); }
+  .timer.paused .txt { color: var(--muted); font-size: 3.6vh; }
   .timer.frozen .txt { color: var(--red); font-size: 7vh; animation: bump 1s infinite; }
 
   /* Winner screen (stays up until the host starts the next round) */
@@ -340,6 +341,17 @@
     const live = r.state === 'open' || r.state === 'locked';
     if (r.endsAt !== lastEndsAt) { lastEndsAt = r.endsAt; lastBeepSec = null; buzzedFor = null; }
     const t = $('timer');
+    if (live && !r.endsAt && r.pausedMs && t) {
+      // host paused the timer: show the time that's waiting
+      const ps = Math.ceil(r.pausedMs / 1000);
+      t.classList.remove('hidden', 'frozen', 'warn'); t.classList.add('paused');
+      $('timerTxt').textContent = '⏸ ' + clock(ps);
+      const C = 2 * Math.PI * 45, total = Math.max(r.timerTotal || 1, r.pausedMs);
+      $('arc').setAttribute('stroke-dashoffset', String(C * (1 - r.pausedMs / total)));
+      $('arc').setAttribute('stroke', 'var(--muted)');
+      return;
+    }
+    if (t) t.classList.remove('paused');
     if (!live || !r.endsAt) { if (t) t.classList.add('hidden'); return; }
     const remMs = Math.max(0, r.endsAt - now());
     const remSec = Math.ceil(remMs / 1000);

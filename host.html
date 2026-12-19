@@ -87,7 +87,8 @@
   .leader { background: rgba(255,201,60,.12); border-radius: 8px; }
   .hist div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .timerBig { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 6px 0; }
-  .timerBig.warn { color: var(--gold); } .timerBig.frozen { color: var(--red); }
+  .timerBig.warn { color: var(--gold); }
+  .timerBig.paused { color: var(--muted); } .timerBig.frozen { color: var(--red); }
   .freeze { color: var(--red); font-weight: 800; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
@@ -181,6 +182,24 @@
           <button class="red" id="subAll">− Take from all</button>
         </div>
       </div>
+      <div class="card setup" id="setup">
+        <h3 id="setupTitle">Set up the next round</h3>
+        <label class="small">Item name (optional)</label>
+        <input id="itemInput" placeholder="e.g. Gift card" maxlength="40" style="width:100%" />
+        <label class="small" style="margin-top:10px">Starting bid ($)</label>
+        <input id="startAmt" type="number" inputmode="numeric" placeholder="e.g. 20" style="width:100%" />
+        <label class="small" style="margin-top:10px">Round timer</label>
+        <div class="chips" id="timerChips">
+          <button data-secs="0">No timer</button>
+          <button data-secs="30">30 sec</button>
+          <button data-secs="60">1 min</button>
+          <button data-secs="180">3 min</button>
+          <button data-secs="300">5 min</button>
+          <input id="customTimer" placeholder="Custom: 2:30 or 45" style="width:100%" />
+        </div>
+        <button class="green" id="startRound" style="width:100%;margin-top:12px;font-size:20px;padding:14px">▶ Start round</button>
+      </div>
+
     </div>
 
     <!-- CENTER: auction -->
@@ -189,7 +208,7 @@
       <div class="item-name" id="itemName"></div>
       <div class="price-label">Current bid</div>
       <div class="price" id="price">—</div>
-      <div class="lockbox idle" id="lockbox">Start an auction below</div>
+      <div class="lockbox idle" id="lockbox">Set up a round on the left</div>
       <div id="timerWrap" class="hidden">
         <div class="timerBig" id="hostTimer">0:00</div>
         <div class="freeze hidden" id="freezeNote">⏱ Final 5 seconds: bidding is closed</div>
@@ -224,7 +243,7 @@
           <button data-add="60">+1 min</button>
           <input id="addTimeInput" placeholder="custom, e.g. 1:30" style="width:130px" />
           <button id="addTimeBtn">+ Add</button>
-          <button id="stopTimerBtn">Stop timer</button>
+          <button id="pauseBtn">⏸ Pause timer</button>
         </div>
         <div class="row" style="margin-top:14px">
           <button class="gold grow" id="soldBtn" style="font-size:22px;padding:16px">🔨 SOLD!</button>
@@ -232,24 +251,6 @@
         </div>
       </div>
 
-      <div class="divider"></div>
-      <div class="setup" id="setup">
-        <h4 id="setupTitle">Set up the next round</h4>
-        <div class="row">
-          <input id="itemInput" placeholder="Item name (optional)" class="grow" maxlength="40" />
-          <input id="startAmt" type="number" inputmode="numeric" placeholder="Starting $" style="width:130px" />
-        </div>
-        <label class="small" style="margin-top:10px">Round timer</label>
-        <div class="chips" id="timerChips">
-          <button data-secs="0">No timer</button>
-          <button data-secs="30">30 sec</button>
-          <button data-secs="60">1 min</button>
-          <button data-secs="180">3 min</button>
-          <button data-secs="300">5 min</button>
-          <input id="customTimer" placeholder="Custom: 2:30 or 45" style="width:150px" />
-        </div>
-        <button class="green" id="startRound" style="width:100%;margin-top:12px;font-size:20px;padding:14px">▶ Start round</button>
-      </div>
     </div>
 
     <!-- RIGHT: players -->
@@ -408,6 +409,11 @@
 
   $('startRound').onclick = () => {
     const a = num('startAmt'); if (a === null) return toast('Enter a starting bid');
+    const cur = state && state.round;
+    if (cur && (cur.state === 'open' || cur.state === 'locked')) {
+      const who = cur.leader ? ` ${cur.leader.name} is holding at ${fmt(cur.leader.amount)}, but` : '';
+      if (!confirm(`Round ${cur.number} is still open.${who} starting round ${cur.number + 1} ends it with no winner. Start the new round?`)) return;
+    }
     let secs = timerSecs;
     if ($('customTimer').value.trim()) {
       secs = parseTime($('customTimer').value);
@@ -424,13 +430,26 @@
     if (!secs) return toast('Try 1:30 or 45');
     send('host:addTime', { seconds: secs }); $('addTimeInput').value = '';
   };
-  $('stopTimerBtn').onclick = () => send('host:stopTimer');
+  $('pauseBtn').onclick = () => {
+    const r = state && state.round;
+    if (r && r.pausedMs) send('host:resumeTimer'); else send('host:pauseTimer');
+  };
 
   let clockOffset = 0;
   setInterval(() => {
     if (!state || !state.round) return;
     const r = state.round, live = r.state === 'open' || r.state === 'locked';
-    $('timerWrap').classList.toggle('hidden', !(live && r.endsAt));
+    $('timerWrap').classList.toggle('hidden', !(live && (r.endsAt || r.pausedMs)));
+    $('pauseBtn').classList.toggle('hidden', !(live && (r.endsAt || r.pausedMs)));
+    $('pauseBtn').textContent = r.pausedMs ? '▶ Resume timer' : '⏸ Pause timer';
+    $('pauseBtn').className = r.pausedMs ? 'green' : '';
+    if (live && r.pausedMs) {
+      const ps = Math.ceil(r.pausedMs / 1000);
+      $('hostTimer').textContent = `⏸ ${Math.floor(ps / 60)}:${String(ps % 60).padStart(2, '0')}`;
+      $('hostTimer').className = 'timerBig paused';
+      $('freezeNote').classList.add('hidden');
+      return;
+    }
     if (!(live && r.endsAt)) return;
     const rem = Math.max(0, r.endsAt - (Date.now() + clockOffset));
     const sec = Math.ceil(rem / 1000);
@@ -496,10 +515,10 @@
     $('rebidSub').textContent = s.leaderCanRebid
       ? 'ON: whoever locked in can bid again after you raise the price'
       : 'OFF: whoever locked in must wait until someone else bids';
-    $('startRound').disabled = s.status !== 'running' || !!live;
+    $('startRound').disabled = s.status !== 'running';
     const nextNo = (r ? r.number : 0) + 1;
-    $('setupTitle').textContent = live ? `Set up round ${nextNo} (start it once this round ends)` : `Set up round ${nextNo}`;
-    $('startRound').textContent = s.status !== 'running' ? 'Press “Start game” first' : live ? 'Finish the current round first' : `▶ Start round ${nextNo}`;
+    $('setupTitle').textContent = `Set up round ${nextNo}`;
+    $('startRound').textContent = s.status !== 'running' ? 'Press “Start game” first' : `▶ Start round ${nextNo}`;
     $('setup').classList.toggle('ready', s.status === 'running' && !live);
     $('roundLabel').textContent = r ? `Round ${r.number}` : 'Auction';
     $('itemName').textContent = r ? r.item : '';

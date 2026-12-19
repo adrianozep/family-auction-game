@@ -287,7 +287,8 @@
       lower = `<button class="bid" id="bidBtn">BID ${fmt(r.current)}</button>
         ${r.leader ? `<div class="muted">${esc(r.leader.name)} is holding at ${fmt(r.leader.amount)}</div>` : ''}`;
     }
-    const timerHtml = rem !== null ? `<div class="ptimer" id="ptimer"></div>` : '';
+    const timerHtml = rem !== null ? `<div class="ptimer" id="ptimer"></div>`
+      : r.pausedMs ? `<div class="ptimer">⏸ Timer paused</div>` : '';
     st.innerHTML = `${timerHtml}${item}<div class="price-label">Current bid</div><div class="price">${fmt(r.current)}</div>${lower}`;
     const b = $('bidBtn');
     if (b) b.addEventListener('click', () => placeBid(r.current, b));

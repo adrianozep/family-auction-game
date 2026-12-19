@@ -128,12 +128,12 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 - **Sounds:** join pops, a lock-in ding, a raise whoosh, countdown beeps for the last 5 seconds, a buzzer, a triple gavel and fanfare for SOLD, and a finale for the end of the game.
 
 ## Running an auction
-- In **Set up round N**, type an item name (optional) and a starting $ amount, and pick a timer: **No timer, 30 sec, 1 min, 3 min, 5 min**, or a custom time like `2:30` or `45` (seconds). Then press **Start round**. You can fill in the next round's settings while the current round is still going.
+- In **Set up round N** (left side, under Everyone's money), type an item name (optional) and a starting $ amount, and pick a timer: **No timer, 30 sec, 1 min, 3 min, 5 min**, or a custom time like `2:30` or `45` (seconds). Then press **Start round**. You can fill in the next round while the current one is going. **Start round** always works; if a round is still open it asks first, then ends that round with no winner.
 - Players see the price and a big **BID** button. The **first tap wins the lock**, and bidding closes for everyone else.
 - To reopen bidding at a higher price, press **+5 / +10 / +15 / +20**, enter a custom raise, or set an exact bid. The player who locked in last keeps holding at their price until someone else bids.
 - Press **SOLD** to award the item. The winner's money is deducted automatically.
 - **Cancel round** ends a round with no winner.
-- **Timer controls during a round:** **+30 sec**, **+1 min**, a custom amount, or **Stop timer**.
+- **Timer controls during a round:** **+30 sec**, **+1 min**, a custom amount, or **⏸ Pause timer** / **▶ Resume timer**. Pausing keeps the time that's left, and players can still bid while it's paused.
 - **Final 5 seconds:** nobody can bid. Phones show "bidding is closed", the TV counts down with beeps, and phones buzz.
 - **When time runs out:** the item automatically sells to whoever is holding the bid. If nobody bid, the round ends with no winner.
 - Keyboard shortcuts on the host screen: keys `1` to `4` raise by 5, 10, 15 or 20, and `S` sells.

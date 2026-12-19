@@ -299,6 +299,7 @@ function publicRound() {
     leader: round.leader ? { ...round.leader } : null,
     endsAt: round.endsAt,
     timerTotal: round.timerTotal,
+    pausedMs: round.pausedMs || null, // time left while the host has the timer paused
     winnerMoney: round.state === 'sold' && round.leader && byPublicId.get(round.leader.id) ? byPublicId.get(round.leader.id).money : null,
     endReason: round.endReason || null,
   };
@@ -566,6 +567,7 @@ io.on('connection', (socket) => {
         leader: null,
         endsAt: secs > 0 ? Date.now() + secs * 1000 : null,
         timerTotal: secs > 0 ? secs * 1000 : null,
+        pausedMs: null,
         endReason: null,
       };
       scheduleTimer();
@@ -575,17 +577,33 @@ io.on('connection', (socket) => {
       const s = toInt(seconds);
       if (!isLive()) return hostToast(socket, 'No auction running');
       if (!s || s <= 0 || s > MAX_TIMER_SEC) return hostToast(socket, 'Enter a valid time');
+      if (round.pausedMs) { // timer is paused: add to the time that's waiting
+        round.pausedMs = Math.min(round.pausedMs + s * 1000, MAX_TIMER_SEC * 1000);
+        round.timerTotal = Math.max(round.timerTotal || 0, round.pausedMs);
+        return fx('timeAdded');
+      }
       const base = round.endsAt && round.endsAt > Date.now() ? round.endsAt : Date.now();
       round.endsAt = Math.min(base + s * 1000, Date.now() + MAX_TIMER_SEC * 1000);
       round.timerTotal = Math.max(round.timerTotal || 0, round.endsAt - Date.now());
       scheduleTimer();
       fx('timeAdded');
     });
-    on('host:stopTimer', () => {
-      if (!isLive()) return;
+    // Pause keeps the time that's left; Resume picks up from there
+    const pauseTimer = () => {
+      if (!isLive() || !round.endsAt) return;
+      round.pausedMs = Math.max(1000, round.endsAt - Date.now());
       round.endsAt = null;
-      round.timerTotal = null;
       clearTimer();
+      fx('timerPause');
+    };
+    on('host:pauseTimer', pauseTimer);
+    on('host:stopTimer', pauseTimer); // older host screens
+    on('host:resumeTimer', () => {
+      if (!isLive() || !round.pausedMs) return;
+      round.endsAt = Date.now() + round.pausedMs;
+      round.pausedMs = null;
+      scheduleTimer();
+      fx('timeAdded');
     });
     on('host:raise', ({ amount }) => {
       const a = toInt(amount);
