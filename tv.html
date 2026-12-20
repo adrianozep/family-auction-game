@@ -171,6 +171,9 @@
   @keyframes ballPop { 0% { transform: scale(.2) rotate(-90deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
   .prevRow { display: flex; gap: 1vw; justify-content: center; min-height: 7.5vh; }
   .bcount { font-size: 2.4vh; color: var(--muted); } .bcount b { color: var(--text); }
+  .autoTv { font-size: 2.2vh; color: #ff7ab8; font-weight: 800; text-align: center; width: 60%; }
+  .autoTvBar { height: .8vh; border-radius: 99vh; background: #2a2459; margin-top: .8vh; overflow: hidden; }
+  .autoTvBar div { height: 100%; width: 0; background: #ff7ab8; border-radius: 99vh; }
   .patPanel { display: flex; gap: 3vw; align-items: center; }
   .patCard { display: grid; grid-template-columns: repeat(5, 5.2vh); grid-auto-rows: 5.2vh; gap: .6vh; flex: none; }
   .patCard .bh { display: flex; align-items: center; justify-content: center; font-size: 3.6vh; font-weight: 900; }
@@ -683,6 +686,17 @@
     step();
   }
 
+  // Bingo automatic calling countdown
+  setInterval(() => {
+    const el = document.getElementById('autoTv'); if (!el || !bs) return;
+    const a = bs.auto;
+    if (!a || !a.running || !a.nextAt) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const left = Math.max(0, a.nextAt - (Date.now() + clockOffset));
+    $('autoTxt').textContent = `🤖 Next number in ${Math.ceil(left / 1000)}…`;
+    $('autoTvFill').style.width = (100 * (1 - left / a.ms)) + '%';
+  }, 150);
+
   function renderBingoView() {
     if (!bs) return;
     if (stopWheel) { stopWheel(); stopWheel = null; wheelAnimId = null; }
@@ -698,6 +712,7 @@
           <div class="bigBallWrap">
             <div id="bigBall"></div>
             <div class="bcount" id="bcount"></div>
+            <div class="autoTv hidden" id="autoTv"><span id="autoTxt"></span><div class="autoTvBar"><div id="autoTvFill"></div></div></div>
           </div>
           <div class="nowLbl" style="margin-bottom:1.2vh">Previous</div>
           <div class="prevRow" id="prevRow"></div>

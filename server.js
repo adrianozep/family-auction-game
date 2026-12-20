@@ -141,6 +141,7 @@ function closeRoom() {
   pickerCode = genCode();
   picker.spin = null; picker.history = []; picker.pickedIds = new Set(); picker.lastIds = new Set();
   clearTimeout(pickerTimer);
+  bingoStopAuto();
   bingo.round = 1; bingo.bag = shuffledBag(); bingo.called = []; bingo.winner = null; bingo.callId += 1;
   broadcast(); broadcastBingo(); broadcastWheel(); broadcastPicker();
 }
@@ -300,6 +301,10 @@ const bingo = {
   repeat: 2, // how many times the TV says each number: 0 (off) to 3
   customCells: [0, 6, 12, 18, 24, 4, 8, 16, 20], // host-drawn pattern (squares 0-24, 12 = FREE)
   customName: '',
+  // Automatic calling: a new number every autoMs while autoRunning
+  autoMs: 10000,
+  autoRunning: false,
+  nextAt: null,
   bag: shuffledBag(),
   called: [], // numbers in the order they were called
   winner: null, // { who, at }
@@ -316,9 +321,40 @@ function broadcastBingo() {
     left: bingo.bag.length,
     winner: bingo.winner,
     callId: bingo.callId,
+    auto: { running: bingo.autoRunning, ms: bingo.autoMs, nextAt: bingo.nextAt },
     activeGame,
     serverNow: Date.now(),
   });
+}
+
+// Call the next number (used by the button and by automatic calling)
+function bingoCallNext() {
+  if (!bingo.bag.length) return false;
+  if (bingo.winner) bingo.winner = null; // keep playing after a bingo
+  const n = bingo.bag.pop();
+  bingo.called.push(n);
+  bingo.callId += 1;
+  if (activeGame !== 'bingo') setActiveGame('bingo');
+  fx('bingoCall', { n, letter: bingoLetter(n), repeat: bingo.repeat, callId: bingo.callId });
+  return true;
+}
+let bingoAutoTimer = null;
+function bingoScheduleAuto() {
+  clearTimeout(bingoAutoTimer);
+  if (!bingo.autoRunning) { bingo.nextAt = null; return; }
+  bingo.nextAt = Date.now() + bingo.autoMs;
+  bingoAutoTimer = setTimeout(() => {
+    if (!bingo.autoRunning) return;
+    if (!bingoCallNext()) { bingoStopAuto(); fx('bingoAutoDone'); }
+    else if (!bingo.bag.length) bingoStopAuto(); // that was the last number
+    else bingoScheduleAuto();
+    broadcastBingo();
+  }, bingo.autoMs);
+}
+function bingoStopAuto() {
+  bingo.autoRunning = false;
+  bingo.nextAt = null;
+  clearTimeout(bingoAutoTimer);
 }
 
 // Bingo controls (host key required)
@@ -326,6 +362,7 @@ function registerBingo(socket) {
   const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastBingo(); };
   socket.on('bingo:showOnTv', () => setActiveGame('bingo'));
   socket.on('bingo:newGame', act(() => {
+    bingoStopAuto();
     bingo.round = 1;
     bingo.bag = shuffledBag();
     bingo.called = [];
@@ -335,6 +372,7 @@ function registerBingo(socket) {
     fx('bingoNew', { round: 1 });
   }));
   socket.on('bingo:newRound', act(() => {
+    bingoStopAuto();
     bingo.round += 1;
     bingo.bag = shuffledBag();
     bingo.called = [];
@@ -361,13 +399,22 @@ function registerBingo(socket) {
     if (t >= 0 && t <= 3) bingo.repeat = t;
   }));
   socket.on('bingo:next', act(() => {
-    if (!bingo.bag.length) return hostToast(socket, 'All 75 numbers have been called');
-    if (bingo.winner) bingo.winner = null; // keep playing after a bingo
-    const n = bingo.bag.pop();
-    bingo.called.push(n);
-    bingo.callId += 1;
-    if (activeGame !== 'bingo') setActiveGame('bingo');
-    fx('bingoCall', { n, letter: bingoLetter(n), repeat: bingo.repeat, callId: bingo.callId });
+    if (!bingoCallNext()) return hostToast(socket, 'All 75 numbers have been called');
+    if (bingo.autoRunning) bingoScheduleAuto(); // calling by hand restarts the countdown
+  }));
+  // ---- Automatic calling ----
+  socket.on('bingo:autoStart', act(() => {
+    if (!bingo.bag.length) return hostToast(socket, 'All 75 numbers have been called. Start a new round.');
+    bingo.autoRunning = true;
+    bingoCallNext(); // first number right away
+    if (bingo.bag.length) bingoScheduleAuto(); else bingoStopAuto();
+  }));
+  socket.on('bingo:autoPause', act(() => bingoStopAuto()));
+  socket.on('bingo:autoInterval', act(({ seconds }) => {
+    const s = Math.round(Number(seconds));
+    if (!(s >= 3 && s <= 600)) return hostToast(socket, 'Pick between 3 and 600 seconds');
+    bingo.autoMs = s * 1000;
+    if (bingo.autoRunning) bingoScheduleAuto(); // apply the new speed right away
   }));
   socket.on('bingo:sayAgain', act(() => {
     const n = bingo.called[bingo.called.length - 1];
@@ -375,6 +422,7 @@ function registerBingo(socket) {
     fx('bingoCall', { n, letter: bingoLetter(n), repeat: Math.max(1, bingo.repeat), again: true, callId: bingo.callId });
   }));
   socket.on('bingo:undo', act(() => {
+    if (bingo.autoRunning) bingoScheduleAuto();
     const n = bingo.called.pop();
     if (!n) return;
     bingo.bag.splice(crypto.randomInt(bingo.bag.length + 1), 0, n); // back into the bag at a random spot
@@ -382,6 +430,7 @@ function registerBingo(socket) {
     hostToast(socket, `Took back ${bingoLetter(n)} ${n}`);
   }));
   socket.on('bingo:winner', act(({ who }) => {
+    bingoStopAuto(); // pause automatic calling so the card can be checked
     bingo.winner = { who: cleanName(who || ''), at: Date.now() };
     fx('bingoWin', { who: bingo.winner.who });
   }));

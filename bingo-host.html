@@ -80,6 +80,13 @@
   .counts { color: var(--muted); }
   .counts b { color: var(--text); }
   .callBtn { width: 100%; max-width: 520px; font-size: 26px; padding: 20px; border-radius: 16px; margin-top: 12px; }
+  .autoBox { margin: 18px auto 0; max-width: 520px; border: 2px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
+  .autoBox.on { border-color: var(--pink); box-shadow: 0 0 0 4px rgba(255,122,184,.15); }
+  .autoHead { font-weight: 900; font-size: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .autoState { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #3d3a5c; color: var(--muted); letter-spacing: 1px; }
+  .autoBox.on .autoState { background: var(--pink); color: #2b0a1c; }
+  .autoBar { height: 8px; border-radius: 99px; background: #17133a; margin-top: 10px; overflow: hidden; }
+  .autoBar div { height: 100%; width: 0; background: var(--pink); border-radius: 99px; }
   .bingoBox { margin: 18px auto 0; max-width: 520px; border: 2px dashed var(--line); border-radius: 14px; padding: 12px; }
   .winner { margin: 18px auto 0; max-width: 520px; background: rgba(255,122,184,.15); border: 2px solid var(--pink); border-radius: 14px; padding: 14px;
     font-size: 22px; font-weight: 900; }
@@ -163,6 +170,17 @@
       <button id="undoBtn">↩ Undo last call</button>
     </div>
     <div class="hint">Tip: press the space bar to call the next number.</div>
+
+    <div class="autoBox" id="autoBox">
+      <div class="autoHead">🤖 Automatic calling <span class="autoState" id="autoState">OFF</span></div>
+      <div class="chips" id="autoChips">
+        <button data-sec="5">5s</button><button data-sec="10">10s</button><button data-sec="15">15s</button>
+        <button data-sec="20">20s</button><button data-sec="30">30s</button><button data-sec="60">60s</button>
+      </div>
+      <button class="pink" id="autoBtn" style="width:100%;margin-top:10px;font-size:20px;padding:14px">▶ Start automatic</button>
+      <div class="autoBar"><div id="autoFill"></div></div>
+      <div class="hint" id="autoHint">Calls a new number every few seconds on its own. You can still call numbers yourself anytime.</div>
+    </div>
 
     <div class="bingoBox" id="bingoBox">
       <div class="row">
@@ -272,6 +290,19 @@
     nameT = setTimeout(() => socket.emit('bingo:custom', { name: $('customName').value }), 300);
   });
 
+  // ---- Automatic calling ----
+  let clockOffset = 0;
+  $('autoChips').addEventListener('click', (e) => { const b = e.target.closest('[data-sec]'); if (b) socket.emit('bingo:autoInterval', { seconds: Number(b.dataset.sec) }); });
+  $('autoBtn').onclick = () => { SFX.unlock(); Bingo.unlockVoice(); socket.emit(bs && bs.auto.running ? 'bingo:autoPause' : 'bingo:autoStart'); };
+  setInterval(() => {
+    if (!bs) return;
+    const a = bs.auto;
+    if (!a.running || !a.nextAt) { $('autoFill').style.width = '0'; return; }
+    const left = Math.max(0, a.nextAt - (Date.now() + clockOffset));
+    $('autoFill').style.width = (100 * (1 - left / a.ms)) + '%';
+    $('autoHint').textContent = `Next number in ${Math.ceil(left / 1000)}s. Press ⏸ Pause automatic to take over by hand.`;
+  }, 150);
+
   // ---- Controls ----
   $('patterns').addEventListener('click', (e) => { const b = e.target.closest('[data-pat]'); if (b) socket.emit('bingo:pattern', { pattern: b.dataset.pat }); });
   $('repeatChips').addEventListener('click', (e) => { const b = e.target.closest('[data-times]'); if (b) socket.emit('bingo:repeat', { times: Number(b.dataset.times) }); });
@@ -299,6 +330,16 @@
     $('onTv').classList.toggle('hidden', bs.activeGame !== 'bingo');
     $('showOnTv').classList.toggle('hidden', bs.activeGame === 'bingo');
     $('roundNo').textContent = bs.round;
+    clockOffset = bs.serverNow - Date.now();
+    const a = bs.auto;
+    $('autoBox').classList.toggle('on', a.running);
+    $('autoState').textContent = a.running ? 'RUNNING' : 'OFF';
+    $('autoBtn').textContent = a.running ? '⏸ Pause automatic' : (bs.called.length ? '▶ Continue automatic' : '▶ Start automatic');
+    $('autoBtn').className = a.running ? '' : 'pink';
+    $('autoBtn').disabled = !a.running && !bs.left;
+    document.querySelectorAll('#autoChips [data-sec]').forEach((b) => b.classList.toggle('on', Number(b.dataset.sec) * 1000 === a.ms));
+    if (!a.running) $('autoHint').textContent = bs.winner ? 'Paused for the BINGO! check. Press Continue to keep going.'
+      : 'Calls a new number every few seconds on its own. You can still call numbers yourself anytime.';
     document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b.dataset.pat === bs.pattern));
     $('customBox').classList.toggle('hidden', bs.pattern !== 'custom');
     const cset = new Set(bs.customCells);
