@@ -100,6 +100,7 @@
   $('joinBtn').onclick = join;
 
   const socket = io({ auth: { role: 'pickplayer' } });
+  { const __b = (b) => { if (window.__build && window.__build !== b) location.reload(); window.__build = b; }; socket.on('build', __b); } // auto-refresh after an update
   socket.on('connect', () => {
     $('conn').classList.add('hidden');
     if (token) socket.emit('pick:join', { token }, (res) => { if (!res.ok) { saveToken(null); showJoin(); } });

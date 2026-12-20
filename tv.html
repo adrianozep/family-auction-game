@@ -125,18 +125,18 @@
 
   /* Random Picker */
   .pickermode { grid-template-columns: 40% 1fr; }
-  .pickStage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2vh; }
+  .pickStage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2vh; min-height: 0; overflow: hidden; }
   .pickStage .qrBox { background: white; border-radius: 2vh; padding: 1.4vh; width: min(26vw, 46vh); aspect-ratio: 1; }
   .pickStage .qrBox img { width: 100%; height: 100%; display: block; }
   .pickStage .scan { font-size: 4.6vh; font-weight: 900; }
   .pickStage .code { font-size: 2.6vh; color: var(--muted); } .pickStage .code b { color: #39d0b5; }
   .pickStage .rolling { font-size: 8vh; font-weight: 900; color: #39d0b5; min-height: 10vh; }
   .pickStage .lbl { font-size: 3vh; letter-spacing: .6vh; text-transform: uppercase; color: var(--muted); font-weight: 800; }
-  .pickedNames { display: flex; flex-direction: column; gap: 1.6vh; align-items: center; width: 100%; }
+  .pickedNames { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 1.6vh 1.2vw; width: 100%; }
   .pickedNames div { background: #39d0b5; color: #062521; font-weight: 900; border-radius: 2vh; padding: 1.2vh 3vw; animation: slam .55s both;
-    box-shadow: 0 0 4vh rgba(57,208,181,.55); max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    box-shadow: 0 0 4vh rgba(57,208,181,.55); max-width: 100%; white-space: nowrap; }
   .chip.picked { background: #39d0b5; color: #062521; border-color: #39d0b5; box-shadow: 0 0 2.5vh rgba(57,208,181,.8); transform: scale(1.04); z-index: 2; }
-  .chip.resting { opacity: .45; border-style: dashed; }
+  .chip.resting { border-style: dashed; } /* sitting out: 💤 shown, name stays bright */
   .chip.flash { background: #ffc93c; color: #1a1530; border-color: #ffc93c; transform: scale(1.06); }
 
   /* Home / welcome screen */
@@ -203,7 +203,7 @@
     align-items: center; justify-content: center; overflow: hidden; padding: 0 .4vw; transition: background .25s, transform .25s, box-shadow .25s; }
   .chip .n { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chip .m { color: var(--muted); font-weight: 700; font-size: .72em; }
-  .chip.off { opacity: .4; }
+  .chip.off { opacity: 1; } /* names stay bright even if someone closes their phone */
   .chip.lead { background: var(--lime); color: #082414; border-color: var(--lime); box-shadow: 0 0 2.5vh rgba(57,255,136,.85);
     transform: scale(1.04); z-index: 2; }
   .chip.lead .m { color: #145a35; }
@@ -242,6 +242,7 @@
   <div class="big">Family Game <span>Night</span></div>
   <div class="btn">▶ Click to start TV mode</div>
   <div class="note">Turns on sound and full screen. Press F to toggle full screen, M to mute.</div>
+  <div class="note" id="updatedNote" style="display:none;color:var(--gold)">✨ The app was just updated. Click once to keep going.</div>
 </div>
 
 <div class="app">
@@ -304,6 +305,8 @@
 
   // ---- socket ----
   const socket = io({ auth: { role: 'tv' } });
+  { const __b = (b) => { if (window.__build && window.__build !== b) { try { sessionStorage.setItem('tvUpdated', '1'); } catch (e) {} location.reload(); } window.__build = b; }; socket.on('build', __b); }
+  try { if (sessionStorage.getItem('tvUpdated')) { sessionStorage.removeItem('tvUpdated'); document.getElementById('updatedNote').style.display = 'block'; } } catch (e) {} // auto-refresh after an update
   socket.on('hostState', (s) => {
     clockOffset = s.serverNow - Date.now();
     const newIds = new Set(s.players.map((p) => p.id));
@@ -604,17 +607,40 @@
           ${sitting.length ? `<div class="code">💤 Sitting out this pick: ${sitting.map(esc).join(', ')}</div>` : ''}`;
         runPickAnimation(sp);
       }
-    } else if (stage.dataset.done !== sp.id + pk.rule) {
-      stage.dataset.done = sp.id + pk.rule;
+    } else if (stage.dataset.done !== sp.id + pk.rule + pk.players.filter((p) => p.paused).map((p) => p.id).join()) {
+      stage.dataset.done = sp.id + pk.rule + pk.players.filter((p) => p.paused).map((p) => p.id).join();
       if (pickAnim) { clearTimeout(pickAnim); pickAnim = null; }
-      const n = sp.picked.length;
-      const fs = n === 1 ? 12 : n <= 2 ? 9 : n <= 4 ? 6.5 : n <= 6 ? 5 : 3.6;
+      const pausedIds = new Set(pk.players.filter((p) => p.paused).map((p) => p.id));
+      const shown = sp.picked.filter((p) => !pausedIds.has(p.id)); // paused people come off the TV
+      const n = shown.length;
+      const fs = n === 1 ? 13 : n <= 2 ? 10 : n <= 4 ? 7.5 : n <= 6 ? 6 : 5; // fitPicked() shrinks this if needed
       stage.innerHTML = `<div class="lbl">🎉 ${n === 1 ? 'Picked!' : `${n} people picked!`}</div>
-        <div class="pickedNames">${sp.picked.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>
-        ${pk.rule === 'rest' ? `<div class="code">💤 ${n === 1 ? 'They sit' : 'They sit'} out the next pick, so someone else gets a turn!</div>` : ''}`;
+        <div class="pickedNames">${shown.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>
+        ${pk.rule === 'rest' ? `<div class="code">💤 They sit out the next pick, so someone else gets a turn!</div>` : ''}`;
+      fitPicked();
     }
     renderPickerWall();
   }
+
+  // Make every picked name show in full: shrink the text until all names fit the left panel
+  function fitPicked() {
+    const stage = $('pickStage'), box = stage && stage.querySelector('.pickedNames');
+    if (!box) return;
+    const items = [...box.children];
+    const fits = () => stage.scrollHeight <= stage.clientHeight + 1 && items.every((el) => el.scrollWidth <= box.clientWidth + 1 && el.offsetWidth <= box.clientWidth + 1);
+    let fs = parseFloat(items[0] && items[0].style.fontSize) || 6; // in vh
+    for (let i = 0; i < 60 && !fits() && fs > 1.6; i++) {
+      fs *= 0.92;
+      items.forEach((el) => { el.style.fontSize = fs + 'vh'; el.style.padding = `${Math.max(0.5, fs * 0.13)}vh ${Math.max(1, fs * 0.33)}vw`; });
+    }
+  }
+  function fitOneLine(el, maxVh) {
+    if (!el) return;
+    let fs = maxVh; el.style.whiteSpace = 'nowrap'; el.style.fontSize = fs + 'vh';
+    const w = el.parentElement.clientWidth * 0.96;
+    for (let i = 0; i < 40 && el.scrollWidth > w && fs > 2; i++) { fs *= 0.9; el.style.fontSize = fs + 'vh'; }
+  }
+  window.addEventListener('resize', () => { if (view === 'picker') fitPicked(); });
 
   function renderPickerWall(flashIds) {
     const flash = flashIds instanceof Set ? flashIds : new Set(flashIds ? [flashIds] : []);
@@ -630,6 +656,7 @@
       return `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${rest ? 'resting' : ''}">
       <div class="n">${rest ? '💤 ' : ''}${esc(p.name)}</div></div>`;
     }).join('');
+    fitChipNames(wall);
   }
 
   // Flash through names, slowing down, then reveal (the server already chose)
@@ -647,7 +674,7 @@
       for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
       const lit = bag.slice(0, k);
       const el = document.getElementById('rolling');
-      if (el) el.textContent = k <= 3 ? lit.map((p) => p.name).join(' · ') : '';
+      if (el) { el.textContent = k <= 3 ? lit.map((p) => p.name).join(' · ') : ''; fitOneLine(el, k === 1 ? 8 : k === 2 ? 6 : 4.5); }
       renderPickerWall(new Set(lit.map((p) => p.id)));
       SFX.play('wheelTick');
       const progress = 1 - left / sp.duration;
@@ -823,9 +850,21 @@
         <div class="n">${view === 'ended' ? (i + 1) + '. ' : ''}${esc(p.name)}</div>
         <div class="m">${view === 'ended' ? `${p.wins} won · ` : ''}${fmt(p.money)}</div>
       </div>`).join('');
+    fitChipNames(wall);
   }
 
   // Size the name tiles so every player fits in the panel, however many join
+  // Shrink any name that doesn't fit its tile, so every full name shows (no "…")
+  function fitChipNames(wall) {
+    wall.querySelectorAll('.chip .n').forEach((el) => {
+      el.style.fontSize = '';
+      el.style.textOverflow = 'clip';
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      const min = fs * 0.45;
+      for (let i = 0; i < 20 && el.scrollWidth > el.clientWidth + 1 && fs > min; i++) { fs *= 0.92; el.style.fontSize = fs + 'px'; }
+    });
+  }
+
   function fitWall(wall, n) {
     const pad = parseFloat(getComputedStyle(wall).paddingTop) || 0;
     const W = wall.clientWidth - pad * 2, H = wall.clientHeight - pad * 2, gap = window.innerHeight * 0.008;

@@ -136,6 +136,9 @@ A separate game with its **own QR code and its own list of people** (not shared 
 - **⏸ Pause / ▶ Unpause:** take someone out of the game for now without logging them out. Paused people leave the TV and can't be picked; their phone says they're taking a break. **Pause all / Unpause all** swap groups quickly.
 - **✕** removes someone completely.
 
+## Updates
+When a new version of the app is published, every open screen (TV, host screens, phones) refreshes itself automatically. On the TV, click once afterward to turn the sound and full screen back on (browsers require a click).
+
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.
 - **During a round:** the item, the price, the timer, and every player's name tile with their money. Whoever locked the bid lights up **bright green**. They stay green after you raise the price, until someone else takes the new bid.

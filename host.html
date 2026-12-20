@@ -347,6 +347,7 @@
     $('gateErr').textContent = '';
     // create:true lets this browser set the key if none exists yet (first visit, or after the server restarted)
     socket = io({ auth: { role: 'host', key: k, create }, reconnection: true });
+  { const __b = (b) => { if (window.__build && window.__build !== b) location.reload(); window.__build = b; }; socket.on('build', __b); } // auto-refresh after an update
     socket.on('hostDenied', (reason) => {
       socket.io.opts.reconnection = false;
       socket.disconnect();

@@ -111,6 +111,7 @@
 
   let me = null, state = null, bidding = false;
   const socket = io({ auth: { role: 'player' } });
+  { const __b = (b) => { if (window.__build && window.__build !== b) location.reload(); window.__build = b; }; socket.on('build', __b); } // auto-refresh after an update
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');

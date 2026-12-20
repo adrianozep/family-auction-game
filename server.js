@@ -49,6 +49,9 @@ const genCode = () => {
 let gameCode = genCode();
 const joinUrl = () => `${PUBLIC_URL}/?g=${gameCode}`;
 
+// Changes every time a new version starts, so open screens can refresh themselves
+const BUILD = Date.now().toString(36);
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
@@ -649,6 +652,7 @@ function registerWheel(socket) {
 // ---------------- Sockets ----------------
 io.on('connection', (socket) => {
   const auth = socket.handshake.auth || {};
+  socket.emit('build', BUILD);
 
   // ===== TV (read-only display) =====
   if (auth.role === 'tv') {

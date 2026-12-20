@@ -83,6 +83,7 @@ window.HostAuth = (() => {
     if (socket) { socket.removeAllListeners(); socket.disconnect(); }
     $('gateErr').textContent = '';
     socket = io({ auth: { role: 'host', key: k, create }, reconnection: true });
+  { const __b = (b) => { if (window.__build && window.__build !== b) location.reload(); window.__build = b; }; socket.on('build', __b); } // auto-refresh after an update
     socket.on('hostDenied', (reason) => {
       socket.io.opts.reconnection = false; socket.disconnect();
       if (reason === 'wrong') store.clear();
