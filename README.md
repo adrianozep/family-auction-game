@@ -194,3 +194,12 @@ In Bingo, if you press 🎉 BINGO! while a number is being read, both ↩ Oops a
 
 ### Not enough money
 A player can only bid what they have. If the current bid is more than their money, the BID button turns grey and says "Not enough 💰", and the server refuses the bid even if someone tries to force it. Players who can bid see one short line under the button: "→ $X left if you win". Their money is always shown at the top of the phone.
+
+### Spin the Wheel: special slices
+Under the prize list on the host screen, **Special slices** adds two kinds of slices:
+- **⏭ Skip a turn** (bright red)
+- **🦹 Steal a prize** (black)
+
+Set how many of each (1 to 5) and switch each one on or off. Then choose whether they **Stay on the wheel** all game or **Come off when they land**. A landed special isn't a prize, so it's never added to Prizes won. **Steal a prize can't land until someone has won a real prize.**
+
+**Clear all prizes** empties the wheel completely, including the last spin still showing. **Prizes won** fills its whole column on the host screen, with the text size adjusting to fit. On the TV it scrolls slowly in a loop when the list is longer than the box.

@@ -3,6 +3,7 @@ window.Wheel = (() => {
   const TAU = Math.PI * 2;
   const COLORS = ['#ff5c7a', '#ffc93c', '#2ee59d', '#4cc9f0', '#b388ff', '#ff8a3d', '#39d0b5', '#f472b6', '#7dd3fc', '#a3e635'];
   const TEXT_DARK = new Set(['#ffc93c', '#2ee59d', '#4cc9f0', '#39d0b5', '#7dd3fc', '#a3e635', '#ff8a3d', '#f472b6']);
+  const SPECIAL = { skip: { bg: '#ff1a1a', fg: '#ffffff' }, steal: { bg: '#000000', fg: '#ffffff' } };
   const mod = (x) => ((x % TAU) + TAU) % TAU;
   const easeOut = (t) => 1 - Math.pow(1 - t, 4); // fast start, long slow finish
 
@@ -54,12 +55,16 @@ window.Wheel = (() => {
       return;
     }
     const seg = TAU / n;
+    const realN = items.filter((it) => !it.kind).length;
+    let realIdx = 0;
     const fontPx = Math.max(9, Math.min(size * 0.05, (R * seg) * 0.3, size * 0.075 - n * size * 0.0012));
     for (let i = 0; i < n; i++) {
       const a0 = -Math.PI / 2 + angle + i * seg;
       const a1 = a0 + seg;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a1); ctx.closePath();
-      const col = colorFor(i, n);
+      const spc = SPECIAL[items[i].kind];
+      // prizes keep the same colour as their swatch in the host list (counted without the special slices)
+      const col = spc ? spc.bg : colorFor(realIdx++, realN);
       ctx.fillStyle = col; ctx.fill();
       if (i === highlight) {
         ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill(); ctx.restore();
@@ -70,13 +75,13 @@ window.Wheel = (() => {
       ctx.save();
       const mid = a0 + seg / 2;
       ctx.translate(cx, cy); ctx.rotate(mid);
-      ctx.fillStyle = TEXT_DARK.has(col) ? '#14112b' : '#ffffff';
+      ctx.fillStyle = spc ? spc.fg : TEXT_DARK.has(col) ? '#14112b' : '#ffffff';
       const maxW = R * 0.8 - size * 0.075;
       let fp = fontPx;
       const setFont = () => { ctx.font = `800 ${fp}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
       setFont();
-      while (ctx.measureText(items[i].text).width > maxW && fp > fontPx * 0.6) { fp -= 1; setFont(); }
-      const label = fitText(ctx, items[i].text, maxW);
+      while (ctx.measureText((items[i].kind ? '⏭ ' : '') + items[i].text).width > maxW && fp > fontPx * 0.6) { fp -= 1; setFont(); }
+      const label = fitText(ctx, (items[i].kind === 'skip' ? '⏭ ' : items[i].kind === 'steal' ? '🦹 ' : '') + items[i].text, maxW);
       // Labels are fixed to their slice and turn with the wheel, so they never jump or flip mid-spin
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';

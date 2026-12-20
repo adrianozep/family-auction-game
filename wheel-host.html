@@ -70,8 +70,30 @@
     font-size: 20px; font-weight: 800; }
   .result small { display: block; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 4px; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .wins div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .wins b { color: var(--gold); }
+  /* Prizes won: one prize per row, filling the column; the text size adjusts to fit (see fitWins) */
+  #wins { display: flex; flex-direction: column; font-size: 16px; }
+  #wins .w { padding: .45em 0; border-bottom: 1px solid var(--line); line-height: 1.2; overflow-wrap: anywhere; }
+  #wins .w b { display: block; color: var(--gold); font-size: 1em; }
+  #wins .w span { display: block; color: var(--muted); font-size: .72em; font-weight: 700; margin-top: 2px; }
+  #wins .empty { color: var(--muted); font-size: 14px; }
+  /* Special slices */
+  .specials { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .specials .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 800; }
+  .sp { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; align-items: center; }
+  .spName { overflow: hidden; text-overflow: ellipsis; padding: 8px 8px; border-radius: 10px; font-weight: 900; color: #fff; font-size: 13px; white-space: nowrap; }
+  .spName.skip { background: #ff1a1a; } .spName.steal { background: #000; border: 1px solid #000; }
+  .cnt { display: flex; align-items: center; gap: 4px; }
+  .cnt { gap: 2px; } .cnt button { padding: 3px 8px; font-size: 15px; }
+  .cnt b { min-width: 18px; text-align: center; }
+  .switch { position: relative; width: 50px; height: 28px; border-radius: 99px; background: #3d3a5c; border: 0; padding: 0; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch.on { background: var(--green); } .switch.on::after { left: 25px; }
+  .stayRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stayRow button { padding: 7px 6px; font-size: 13px; }
+  .stayRow button.sel { background: var(--purple); color: #1a1240; border-color: transparent; }
+  .spLeft { display: block; font-size: 10.5px; color: rgba(255,255,255,.8); font-weight: 600; } .spLeft:empty { display: none; }
+  .result.skip { background: rgba(255,26,26,.18); border-color: #ff1a1a; }
+  .result.steal { background: #000; border-color: #000; color: #fff; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
 
@@ -81,7 +103,7 @@
     main { flex: 1; min-height: 0; align-items: stretch; grid-template-columns: minmax(300px, 22%) 1fr minmax(260px, 20%); }
     main > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
     .items { flex: 1; max-height: none; min-height: 0; }
-    .wins { overflow: auto; }
+    #wins { flex: 1; min-height: 0; overflow: auto; }
     .center { justify-content: center; align-items: center; }
     .center > * { flex-shrink: 0; }
     .center .wheelWrap { flex: 1 1 0; min-height: 0; width: auto; max-width: 100%; aspect-ratio: 1; }
@@ -125,6 +147,17 @@
       <div class="row" style="margin-top:12px">
         <button class="hidden grow" id="restoreBtn"></button>
         <button class="red" id="clearBtn">Clear all prizes</button>
+      </div>
+      <div class="specials">
+        <div class="lbl">Special slices</div>
+        <div class="sp"><span class="spName skip">⏭ Skip a turn<small class="spLeft" id="skipLeft"></small></span>
+          <span class="cnt"><button data-sp="skip" data-d="-1">−</button><b id="skipCount">1</b><button data-sp="skip" data-d="1">+</button></span>
+          <button class="switch" id="skipOn" data-sw="skip" aria-label="Skip a turn on/off"></button></div>
+        <div class="sp"><span class="spName steal">🦹 Steal a prize<small class="spLeft" id="stealLeft"></small></span>
+          <span class="cnt"><button data-sp="steal" data-d="-1">−</button><b id="stealCount">1</b><button data-sp="steal" data-d="1">+</button></span>
+          <button class="switch" id="stealOn" data-sw="steal" aria-label="Steal a prize on/off"></button></div>
+        <div class="stayRow"><button id="stayYes">Stay on the wheel</button><button id="stayNo">Come off when they land</button></div>
+        <div class="hint" id="spHint">They stay on the wheel when they land. Steal a prize can't land until someone has won a prize.</div>
       </div>
     </div>
 
@@ -178,7 +211,7 @@
         render();
       });
       sk.on('fx', (f) => {
-        if (f.type === 'wheelWin') SFX.play('wheelWin');
+        if (f.type === 'wheelWin') SFX.play(f.kind === 'skip' ? 'buzzer' : f.kind === 'steal' ? 'sold' : 'wheelWin');
         if (f.type === 'wheelStart') SFX.play('wheelStart');
       });
     },
@@ -215,13 +248,35 @@
   $('items').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-id]'); if (b) socket.emit('wheel:remove', { id: b.dataset.id });
   });
-  $('clearBtn').onclick = () => ws && ws.items.length && confirm('Remove every prize from the wheel?') && socket.emit('wheel:clear');
+  // Clears everything off the wheel (also the last landed spin that's still showing)
+  $('clearBtn').onclick = () => ws && (!ws.items.length || confirm('Remove every prize from the wheel?')) && socket.emit('wheel:clear');
   $('clearWinsBtn').onclick = () => ws && ws.results.length && confirm('Clear the "Prizes won" list?') && socket.emit('wheel:clearResults');
   $('restoreBtn').onclick = () => {
     let saved = []; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]'); } catch (e) {}
     addPrizes(saved);
   };
   $('showOnTv').onclick = () => socket.emit('wheel:showOnTv');
+  document.querySelector('.specials').addEventListener('click', (e) => {
+    if (!ws) return;
+    const c = e.target.closest('[data-sp]'), w = e.target.closest('[data-sw]');
+    if (c) socket.emit('wheel:specials', { kind: c.dataset.sp, count: ws.specials[c.dataset.sp].count + Number(c.dataset.d) });
+    if (w) socket.emit('wheel:specials', { kind: w.dataset.sw, on: !ws.specials[w.dataset.sw].on });
+  });
+  $('stayYes').onclick = () => socket.emit('wheel:specialsStay', { stay: true });
+  $('stayNo').onclick = () => socket.emit('wheel:specialsStay', { stay: false });
+
+  // Prizes won fills its column: biggest text that fits (it scrolls only if there are a lot)
+  const fitMode = window.matchMedia('(min-width: 1101px)');
+  function fitWins() {
+    const box = $('wins');
+    if (!fitMode.matches || !box.querySelector('.w')) { box.style.fontSize = ''; return; }
+    let lo = 12, hi = 34;
+    while (hi - lo > 0.5) {
+      const mid = (lo + hi) / 2; box.style.fontSize = mid + 'px';
+      if (box.scrollHeight <= box.clientHeight + 1) lo = mid; else hi = mid;
+    }
+    box.style.fontSize = lo + 'px';
+  }
 
   // ---- Spin ----
   $('spinBtn').onclick = () => {
@@ -253,6 +308,20 @@
     $('restoreBtn').classList.toggle('hidden', !showRestore);
     $('restoreBtn').textContent = `↩ Put back my last ${saved.length} prizes`;
 
+    for (const k of ['skip', 'steal']) {
+      const sp = ws.specials[k];
+      const left = Math.max(0, sp.count - sp.used);
+      $(k + 'Count').textContent = sp.count;
+      $(k + 'Left').textContent = !ws.specialsStay && sp.on ? `${left} of ${sp.count} still on the wheel` : '';
+      $(k + 'On').classList.toggle('on', sp.on);
+      document.querySelectorAll(`[data-sp="${k}"], [data-sw="${k}"]`).forEach((b) => { b.disabled = spinning; });
+    }
+    $('stayYes').classList.toggle('sel', ws.specialsStay);
+    $('stayNo').classList.toggle('sel', !ws.specialsStay);
+    $('stayYes').disabled = $('stayNo').disabled = spinning;
+    $('spHint').textContent = ws.specials.steal.on && !ws.stealReady
+      ? "🦹 Steal a prize is on the wheel, but it can't land until someone wins a prize."
+      : "Steal a prize can't land until someone has won a prize.";
     $('spinBtn').disabled = spinning || !ws.items.length;
     $('spinBtn').textContent = spinning ? 'Spinning…' : ws.items.length ? '🎡 SPIN!' : 'Add prizes to spin';
     $('clearBtn').disabled = spinning;
@@ -260,12 +329,19 @@
     const r = $('result');
     if (ws.spin && ws.spin.done) {
       r.classList.remove('hidden');
-      r.innerHTML = `🎁 The wheel landed on: ${esc(ws.spin.prize)}<small>${ws.spin.who ? esc(ws.spin.who) + ' wins this prize. ' : ''}It's been taken off the wheel. Spin again whenever you're ready.</small>`;
+      r.className = 'result' + (ws.spin.kind ? ' ' + ws.spin.kind : '');
+      const who = ws.spin.who ? esc(ws.spin.who) : '';
+      r.innerHTML = ws.spin.kind === 'skip'
+        ? `⏭ Skip a turn!<small>${who ? who + ' skips this turn. ' : ''}Next person, spin!</small>`
+        : ws.spin.kind === 'steal'
+        ? `🦹 Steal a prize!<small>${who ? who + ' steals' : 'Steal'} a prize someone has already won.</small>`
+        : `🎁 The wheel landed on: ${esc(ws.spin.prize)}<small>${who ? who + ' wins this prize. ' : ''}It's been taken off the wheel. Spin again whenever you're ready.</small>`;
     } else r.classList.add('hidden');
 
     $('wins').innerHTML = ws.results.length
-      ? ws.results.slice().reverse().map((w) => `<div><b>🎁 ${esc(w.text)}</b><span>${w.who ? esc(w.who) : ''}</span></div>`).join('')
-      : '<div style="color:var(--muted)">No prizes won yet</div>';
+      ? ws.results.slice().reverse().map((w) => `<div class="w"><b>🎁 ${esc(w.text)}</b>${w.who ? `<span>${esc(w.who)}</span>` : ''}</div>`).join('')
+      : '<div class="empty">No prizes won yet</div>';
+    fitWins();
 
     // Wheel drawing / animation
     const cv = $('wheel');
@@ -279,10 +355,10 @@
       if (stopAnim) { stopAnim(); stopAnim = null; }
       animId = null;
       if (ws.spin && ws.spin.done) Wheel.draw(cv, ws.spin.items, ws.spin.endAngle, ws.spin.winnerIndex);
-      else Wheel.draw(cv, ws.items, ws.restAngle);
+      else Wheel.draw(cv, ws.slices || ws.items, ws.restAngle);
     }
   }
-  window.addEventListener('resize', () => { if (ws && !(ws.spin && !ws.spin.done)) render(); });
+  window.addEventListener('resize', () => { fitWins(); if (ws && !(ws.spin && !ws.spin.done)) render(); });
   if (window.ResizeObserver) new ResizeObserver(() => { if (ws && !(ws.spin && !ws.spin.done)) render(); }).observe($('wheel'));
 </script>
 </body>

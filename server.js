@@ -106,13 +106,37 @@ let activeGame = 'home'; // the TV starts on the Family Game Night welcome scree
 // ---------------- Spin the Wheel state ----------------
 const WHEEL_MAX_ITEMS = 30;
 const WHEEL_ITEM_MAX = 30; // characters per prize
-const SPIN_MS = 7000;
+const SPIN_MS = Number(process.env.SPIN_MS) || 7000; // (SPIN_MS is only set for quick tests)
 const wheel = {
   items: [], // { id, text }
   restAngle: 0, // where the wheel is resting (radians), so every screen draws it the same
   spin: null, // { id, items, winnerIndex, startAngle, endAngle, duration, startedAt, done, who }
   results: [], // { text, who }
+  // Special slices the host can switch on: they stay on the wheel when they land
+  specials: { skip: { on: false, count: 1, used: 0 }, steal: { on: false, count: 1, used: 0 } },
+  specialsStay: true, // true: special slices stay on the wheel all game; false: each one comes off when it lands
 };
+const SPECIAL_TEXT = { skip: 'Skip a turn', steal: 'Steal a prize' };
+const SPECIAL_MAX = 5;
+// "Steal a prize" can only land once someone has won a real prize
+const stealReady = () => wheel.results.length > 0;
+// What's on the wheel: the host's prizes with any special slices spread evenly between them
+function wheelSlices() {
+  const real = wheel.items;
+  const sp = [];
+  const left0 = (k) => { const x = wheel.specials[k]; return x.on ? Math.max(0, x.count - (wheel.specialsStay ? 0 : x.used)) : 0; };
+  const want = { skip: left0('skip'), steal: left0('steal') };
+  const left = { ...want };
+  while (left.skip || left.steal) {
+    for (const k of ['skip', 'steal']) if (left[k]) { sp.push({ id: `${k}-${want[k] - left[k]}`, text: SPECIAL_TEXT[k], kind: k }); left[k]--; }
+  }
+  if (!real.length || !sp.length) return real.slice();
+  const total = real.length + sp.length;
+  const slots = new Set(sp.map((_, j) => Math.floor(((j + 0.5) * total) / sp.length)));
+  const out = []; let r = 0, k = 0;
+  for (let i = 0; i < total; i++) out.push(slots.has(i) && k < sp.length ? sp[k++] : (r < real.length ? real[r++] : sp[k++]));
+  return out;
+}
 let wheelTimer = null;
 const cleanPrize = (t) => Array.from(String(t || '').replace(/\s+/g, ' ').trim()).slice(0, WHEEL_ITEM_MAX).join('').trim();
 const wheelSpinning = () => wheel.spin && !wheel.spin.done;
@@ -543,9 +567,13 @@ function registerBingo(socket) {
 function broadcastWheel() {
   io.to(['tv', 'host', 'wheelhost', 'bingohost']).emit('wheelState', {
     items: wheel.items,
+    slices: wheelSlices(),
+    specials: wheel.specials,
+    specialsStay: wheel.specialsStay,
+    stealReady: stealReady(),
     restAngle: wheel.restAngle,
     spin: wheel.spin,
-    results: wheel.results.slice(-30),
+    results: wheel.results.slice(-100),
     activeGame,
     max: WHEEL_MAX_ITEMS,
     serverNow: Date.now(),
@@ -750,21 +778,43 @@ function registerWheel(socket) {
   socket.on('wheel:remove', won(({ id }) => {
     if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
     wheel.items = wheel.items.filter((i) => i.id !== id);
+    if (wheel.spin && wheel.spin.done) wheel.spin = null;
   }));
   socket.on('wheel:clear', won(() => {
     if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
     wheel.items = [];
+    wheel.spin = null; // nothing left showing on the wheel
+    wheel.specials.skip.used = 0; wheel.specials.steal.used = 0;
   }));
   socket.on('wheel:clearResults', won(() => { wheel.results = []; }));
+  socket.on('wheel:specials', won(({ kind, on, count }) => {
+    if (!wheel.specials[kind]) return;
+    if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
+    if (wheel.spin && wheel.spin.done) wheel.spin = null; // show the updated wheel right away
+    if (on !== undefined) { wheel.specials[kind].on = !!on; wheel.specials[kind].used = 0; }
+    if (count !== undefined) {
+      const c = Math.round(Number(count));
+      if (c >= 1 && c <= SPECIAL_MAX) { wheel.specials[kind].count = c; wheel.specials[kind].used = 0; }
+    }
+  }));
+  socket.on('wheel:specialsStay', won(({ stay }) => {
+    if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
+    if (wheel.spin && wheel.spin.done) wheel.spin = null;
+    wheel.specialsStay = !!stay;
+    wheel.specials.skip.used = 0; wheel.specials.steal.used = 0; // start again with the full number
+  }));
   socket.on('wheel:dismiss', won(() => { if (wheel.spin && wheel.spin.done) wheel.spin = null; }));
   socket.on('wheel:spin', won(({ who }) => {
     if (wheelSpinning()) return;
     if (!wheel.items.length) return hostToast(socket, 'Add at least one prize first');
+    const slices = wheelSlices();
+    // every slice can land, except "Steal a prize" before anyone has won a real prize
+    const ok = slices.map((it, i) => i).filter((i) => slices[i].kind !== 'steal' || stealReady());
     setActiveGame('wheel');
     fx('wheelStart');
-    const n = wheel.items.length;
+    const n = slices.length;
     const seg = (Math.PI * 2) / n;
-    const winnerIndex = crypto.randomInt(n);
+    const winnerIndex = ok[crypto.randomInt(ok.length)];
     const frac = 0.15 + Math.random() * 0.7; // land somewhere inside the slice, not on a line
     const TAU = Math.PI * 2;
     const mod = (x) => ((x % TAU) + TAU) % TAU;
@@ -774,7 +824,7 @@ function registerWheel(socket) {
     const endAngle = startAngle + turns * TAU + mod(target - mod(startAngle));
     wheel.spin = {
       id: crypto.randomBytes(4).toString('hex'),
-      items: wheel.items.slice(),
+      items: slices,
       winnerIndex,
       startAngle,
       endAngle,
@@ -789,11 +839,16 @@ function registerWheel(socket) {
       if (!sp || sp.done) return;
       const prize = sp.items[sp.winnerIndex];
       wheel.restAngle = sp.endAngle % TAU;
-      wheel.items = wheel.items.filter((i) => i.id !== prize.id); // a prize can only be won once
-      wheel.results.push({ text: prize.text, who: sp.who });
+      if (prize.kind && !wheel.specialsStay) wheel.specials[prize.kind].used++; // comes off the wheel
+      if (!prize.kind) {
+        wheel.items = wheel.items.filter((i) => i.id !== prize.id); // a prize can only be won once
+        wheel.results.push({ text: prize.text, who: sp.who });
+      }
+      // when a prize comes off, the slices shift: keep the wheel resting where it landed
       sp.done = true;
       sp.prize = prize.text;
-      fx('wheelWin', { text: prize.text, who: sp.who });
+      sp.kind = prize.kind || null;
+      fx('wheelWin', { text: prize.text, who: sp.who, kind: sp.kind });
       broadcastWheel();
     }, SPIN_MS);
   }));

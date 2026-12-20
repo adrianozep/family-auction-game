@@ -113,6 +113,14 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left-width: .8vh; }
   .wlist div { display: flex; justify-content: space-between; gap: 1vw; padding: .8vh 0; border-bottom: 1px solid var(--line); font-size: 2.2vh; }
   .wlist b { color: var(--gold); text-align: right; }
+  /* Prizes won: when the list is longer than the box, it scrolls slowly and loops */
+  .wlist { overflow: hidden; min-height: 0; flex: 1; position: relative; -webkit-mask-image: linear-gradient(transparent, #000 4%, #000 96%, transparent); mask-image: linear-gradient(transparent, #000 4%, #000 96%, transparent); }
+  .wlist .wtrack { display: block; padding: 0; border: 0; font-size: inherit; }
+  .wlist .wtrack > div { display: flex; justify-content: space-between; gap: 1vw; padding: .8vh 0; border-bottom: 1px solid var(--line); font-size: 2.2vh; }
+  .wlist .wtrack.roll { animation: wroll var(--dur, 20s) linear infinite; }
+  @keyframes wroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+  .wheelWinner.skip .prize { color: #ff1a1a; }
+  .wheelWinner.steal .prize { color: #fff; background: #000; border-radius: 2vh; padding: 1vh 3vw; }
   .emptyNote { color: var(--muted); font-size: 2.2vh; }
 
   .gameTag.bingo { background: #ff7ab8; color: #2b0a1c; }
@@ -371,6 +379,8 @@
         SFX.play('bingoWin'); setTimeout(confetti, 200); setTimeout(confetti, 1800);
         break;
       case 'wheelWin':
+        if (f.kind === 'skip') { SFX.play('buzzer'); break; }
+        if (f.kind === 'steal') { SFX.play('sold'); break; }
         SFX.play('wheelWin'); setTimeout(confetti, 150);
         break;
       case 'sold':
@@ -493,7 +503,7 @@
           <div class="tvWheel"><div class="tvPointer"></div><canvas id="tvWheel"></canvas></div>
         </div></div>
         <div class="panel" style="gap:2vh">
-          <div style="display:flex;flex-direction:column;min-height:0;flex:1.4;overflow:hidden">
+          <div style="display:flex;flex-direction:column;min-height:0;flex:0 1 auto;max-height:58%;overflow:hidden">
             <div class="panelTitle"><span>Prizes on the wheel</span><b id="pleft"></b></div>
             <div class="plist" id="plist"></div>
           </div>
@@ -510,9 +520,7 @@
     $('plist').innerHTML = ws.items.length
       ? ws.items.map((it, i) => `<div style="border-left-color:${COLORS[i % COLORS.length]}">${esc(it.text)}</div>`).join('')
       : `<div class="emptyNote" style="grid-column:1/-1;border:0;background:none">No prizes yet. The host adds them.</div>`;
-    $('wlist').innerHTML = ws.results.length
-      ? ws.results.slice().reverse().slice(0, 10).map((w) => `<div><b style="text-align:left">🎁 ${esc(w.text)}</b><span>${w.who ? esc(w.who) : ''}</span></div>`).join('')
-      : `<div class="emptyNote" style="border:0">No prizes won yet</div>`;
+    renderWonList();
 
     const stage = $('wheelStage'), cv = $('tvWheel');
     stage.classList.toggle('spinning', !!spinning);
@@ -534,8 +542,17 @@
         window._pendingWin = ws.spin.id;
         if (oldWin) oldWin.remove();
         const d = document.createElement('div');
-        d.className = 'wheelWinner'; d.id = 'wheelWinner'; d.dataset.id = ws.spin.id;
-        d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
+        d.className = 'wheelWinner' + (ws.spin.kind ? ' ' + ws.spin.kind : ''); d.id = 'wheelWinner'; d.dataset.id = ws.spin.id;
+        const whoS = ws.spin.who ? esc(ws.spin.who) : '';
+        if (ws.spin.kind === 'skip') d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
+          <div class="prize">⏭ SKIP A TURN</div>
+          <div class="who" style="color:var(--text)">${whoS ? `${whoS} skips this turn 😅` : 'Your turn is skipped 😅'}</div>
+          <div class="sub">Next person, you're up!</div>`;
+        else if (ws.spin.kind === 'steal') d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
+          <div class="prize">🦹 STEAL A PRIZE!</div>
+          <div class="who">${whoS ? `${whoS} steals a prize from someone!` : 'Steal a prize from someone!'}</div>
+          <div class="sub">Pick any prize that's already been won</div>`;
+        else d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
           <div class="prize">🎁 ${esc(ws.spin.prize)}</div>
           <div class="who">${ws.spin.who ? `🎉 ${esc(ws.spin.who)} wins this prize!` : '🎉 You win this prize!'}</div>
           <div class="sub">${ws.items.length} ${ws.items.length === 1 ? 'prize' : 'prizes'} left on the wheel</div>`;
@@ -549,7 +566,23 @@
       }
     } else {
       if (oldWin) oldWin.remove();
-      Wheel.draw(cv, ws.items, ws.restAngle);
+      Wheel.draw(cv, ws.slices || ws.items, ws.restAngle);
+    }
+  }
+  // Prizes won on the TV: everything fits, or it scrolls slowly and loops so everyone can read it
+  function renderWonList() {
+    const box = $('wlist'); if (!box) return;
+    const rows = ws.results.slice().reverse().map((w) => `<div><b style="text-align:left">🎁 ${esc(w.text)}</b><span>${w.who ? esc(w.who) : ''}</span></div>`).join('');
+    const key = rows || 'empty';
+    if (box.dataset.key === key && box.dataset.h === String(box.clientHeight)) return; // unchanged: keep it scrolling smoothly
+    box.dataset.key = key; box.dataset.h = String(box.clientHeight);
+    if (!rows) { box.innerHTML = `<div class="emptyNote" style="border:0">No prizes won yet</div>`; return; }
+    box.innerHTML = `<div class="wtrack">${rows}</div>`;
+    const tr = box.firstChild;
+    if (tr.scrollHeight > box.clientHeight + 2) {
+      tr.innerHTML = rows + `<div style="border:0;height:3vh"></div>` + rows + `<div style="border:0;height:3vh"></div>`;
+      tr.style.setProperty('--dur', Math.max(8, ws.results.length * 2.2) + 's');
+      tr.classList.add('roll');
     }
   }
   function renderHomeView() {
