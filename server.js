@@ -161,7 +161,7 @@ const picker = {
 };
 let pickerTimer = null;
 function broadcastPicker() {
-  const list = [...pickerPlayers.values()].map((p) => ({ id: p.id, name: p.name, connected: p.connected, joinedAt: p.joinedAt, manual: !!p.manual }));
+  const list = [...pickerPlayers.values()].map((p) => ({ id: p.id, name: p.name, connected: p.connected, joinedAt: p.joinedAt, manual: !!p.manual, paused: !!p.paused }));
   io.to(['tv', 'host', 'pickplayers']).emit('pickerState', {
     count: picker.count,
     noRepeat: picker.noRepeat,
@@ -195,6 +195,14 @@ function registerPicker(socket) {
     }
     if (taken.length) hostToast(socket, `Already in the list: ${taken.join(', ')}`);
   }));
+  // Pause = take someone out of the game for now (off the TV, can't be picked). They stay logged in.
+  socket.on('picker:pause', act(({ id, paused }) => {
+    const p = pickerById.get(id);
+    if (p) p.paused = !!paused;
+  }));
+  socket.on('picker:pauseAll', act(({ paused }) => {
+    for (const p of pickerPlayers.values()) p.paused = !!paused;
+  }));
   socket.on('picker:kick', act(({ id }) => {
     const p = pickerById.get(id);
     if (!p) return;
@@ -217,11 +225,13 @@ function registerPicker(socket) {
   }));
   socket.on('picker:pick', act(() => {
     if (picker.spin && !picker.spin.done) return;
-    const online = [...pickerPlayers.values()].filter((p) => p.connected);
+    const online = [...pickerPlayers.values()].filter((p) => p.connected && !p.paused);
     let pool = online;
     if (picker.rule === 'never') pool = online.filter((p) => !picker.pickedIds.has(p.id));
     if (picker.rule === 'rest') pool = online.filter((p) => !picker.lastIds.has(p.id)); // last pick sits out
-    if (!online.length) return hostToast(socket, 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
+    if (!online.length) {
+      return hostToast(socket, pickerPlayers.size ? 'Everyone is paused or offline. Unpause someone to pick.' : 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
+    }
     if (!pool.length) {
       return hostToast(socket, picker.rule === 'rest'
         ? 'Everyone in the room was just picked, so nobody can be picked this time. Switch to "Anyone, every time" or add more people.'

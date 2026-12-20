@@ -65,6 +65,9 @@
   .p.picked .pname { color: var(--teal); }
   .tag { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
   .p button { padding: 4px 9px; font-size: 13px; }
+  .pbtns { display: flex; gap: 6px; }
+  .p.paused .pname { color: var(--muted); }
+  .p.paused { opacity: .75; }
   .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; max-width: 90%; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
@@ -108,7 +111,8 @@
     </div>
 
     <div class="card">
-      <h3><span>People in the room</span><b id="pcount">0</b></h3>
+      <h3><span>People</span></h3>
+      <div style="font-weight:800;margin:-6px 0 10px" id="pcount">0</div>
       <div class="hint" style="margin:-4px 0 10px">The Random Picker has its own QR code on the TV (separate from Auction Night). Everyone scans it and types a nickname, or you add people below. Only people who are online (green dot) can be picked; people you add can always be picked.</div>
       <div class="hint" style="margin:-4px 0 10px">Room code: <b id="roomCode" style="color:var(--text)">—</b></div>
       <div class="row" style="margin-bottom:6px">
@@ -117,6 +121,11 @@
       </div>
       <div class="hint" style="margin:0 0 12px">For people without a phone. Same name rules: 10 characters plus 2 emoji. Tip: paste a list, one name per line.</div>
       <input id="search" placeholder="Search…" style="width:100%;margin-bottom:8px" />
+      <div class="row" style="margin-bottom:8px">
+        <button id="pauseAllBtn" class="grow" title="Take everyone out of the game for now">⏸ Pause all</button>
+        <button id="unpauseAllBtn" class="grow" title="Put everyone back in the game">▶ Unpause all</button>
+      </div>
+      <div class="hint" style="margin:-2px 0 10px"><b>⏸ Pause</b> takes someone out for now: they leave the TV and can't be picked, but stay logged in. <b>▶ Unpause</b> puts them back.</div>
       <div class="plist" id="plist"></div>
     </div>
   </main>
@@ -175,7 +184,11 @@
     const t = (e.clipboardData || window.clipboardData).getData('text');
     if (t && /\r|\n/.test(t)) { e.preventDefault(); addNames(t.split(/\r?\n/)); }
   });
+  $('pauseAllBtn').onclick = () => st && st.players.length && confirm('Pause everyone? They leave the TV and can\'t be picked until you unpause them.') && socket.emit('picker:pauseAll', { paused: true });
+  $('unpauseAllBtn').onclick = () => socket.emit('picker:pauseAll', { paused: false });
   $('plist').addEventListener('click', (e) => {
+    const pz = e.target.closest('[data-pause]');
+    if (pz) { socket.emit('picker:pause', { id: pz.dataset.pause, paused: pz.dataset.paused !== '1' }); return; }
     const b = e.target.closest('[data-kick]');
     if (b && confirm(`Remove ${b.dataset.name} from the Random Picker?`)) socket.emit('picker:kick', { id: b.dataset.kick });
   });
@@ -191,14 +204,16 @@
     document.querySelectorAll('#rules [data-rule]').forEach((b) => b.classList.toggle('on', b.dataset.rule === pk.rule));
     const resting = new Set(pk.restingIds || []);
 
-    const online = st.players.filter((p) => p.connected);
+    const online = st.players.filter((p) => p.connected && !p.paused);
+    const pausedN = st.players.filter((p) => p.paused).length;
     const picked = new Set(pk.pickedIds);
     const pool = pk.rule === 'never' ? online.filter((p) => !picked.has(p.id))
       : pk.rule === 'rest' ? online.filter((p) => !resting.has(p.id)) : online;
     const spinning = pk.spin && !pk.spin.done;
     $('pickBtn').disabled = spinning || !pool.length;
     $('pickBtn').textContent = spinning ? 'Picking…' : `🎲 PICK ${pk.count}!`;
-    $('poolHint').textContent = !online.length ? 'Nobody has joined yet. Have everyone scan the QR code on the TV.'
+    $('poolHint').textContent = !st.players.length ? 'Nobody has joined yet. Have everyone scan the QR code on the TV.'
+      : !online.length ? 'Everyone is paused or offline. Unpause someone to pick.'
       : `${pool.length} ${pool.length === 1 ? 'person' : 'people'} can be picked.`
         + (pk.rule === 'never' && picked.size ? ` (${picked.size} already picked)` : '')
         + (pk.rule === 'rest' && resting.size ? ` (${resting.size} sitting out this pick 💤)` : '')
@@ -218,13 +233,17 @@
       : '<div style="color:var(--muted)">No picks yet</div>';
 
     $('roomCode').textContent = st.code;
-    $('pcount').textContent = `${st.players.length} joined · ${online.length} online`;
+    $('pcount').textContent = `${st.players.length} joined · ${online.length} in the game` + (pausedN ? ` · ${pausedN} paused` : '');
     const q = $('search').value.trim().toLowerCase();
-    const list = st.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => a.joinedAt - b.joinedAt);
+    // people in the game first, paused people at the bottom
+    const list = st.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => (a.paused - b.paused) || (a.joinedAt - b.joinedAt));
     $('plist').innerHTML = list.length ? list.map((p) => `
-      <div class="p ${picked.has(p.id) ? 'picked' : ''}"><div class="dot ${p.connected ? '' : 'off'}"></div>
-        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}${resting.has(p.id) ? ' <span class="rest" title="Picked last time, so they sit out the next pick">💤 sits out</span>' : ''}${p.manual ? ' <span class="tag">added</span>' : ''}</div>
-        <button data-kick="${p.id}" data-name="${esc(p.name)}" title="Remove">✕ Remove</button></div>`).join('')
+      <div class="p ${picked.has(p.id) ? 'picked' : ''} ${p.paused ? 'paused' : ''}"><div class="dot ${p.connected ? '' : 'off'}"></div>
+        <div class="pname">${p.paused ? '⏸ ' : ''}${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}${resting.has(p.id) ? ' <span class="rest" title="Picked last time, so they sit out the next pick">💤 sits out</span>' : ''}${p.manual ? ' <span class="tag">added</span>' : ''}</div>
+        <div class="pbtns">
+          <button class="${p.paused ? 'green' : ''}" data-pause="${p.id}" data-paused="${p.paused ? 1 : 0}" title="${p.paused ? 'Put them back in the game' : 'Take them out for now'}">${p.paused ? '▶ Unpause' : '⏸ Pause'}</button>
+          <button data-kick="${p.id}" data-name="${esc(p.name)}" title="Remove from the Random Picker">✕</button>
+        </div></div>`).join('')
       : '<div style="color:var(--muted);padding:10px 0">No one yet. The QR code is on the TV.</div>';
   }
 </script>

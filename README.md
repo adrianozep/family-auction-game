@@ -133,7 +133,8 @@ A separate game with its **own QR code and its own list of people** (not shared 
   - **💤 Not twice in a row:** whoever was just picked sits out the next pick, then they're back in. The TV dims them with 💤 and their phone says they're sitting out.
   - **✅ Never twice:** skips everyone already picked until you press **Clear picks**.
 - **Add people yourself** with the "Add a person by name" box (for anyone without a phone; paste a list to add many). They can always be picked.
-- **✕ Remove** takes anyone off the list.
+- **⏸ Pause / ▶ Unpause:** take someone out of the game for now without logging them out. Paused people leave the TV and can't be picked; their phone says they're taking a break. **Pause all / Unpause all** swap groups quickly.
+- **✕** removes someone completely.
 - Only people who are online (green dot) can be picked.
 
 ## The TV screen

@@ -587,13 +587,14 @@
     // mini QR in the bar unless the big QR is already on screen
     const bigQr = !sp;
     $('miniQr').classList.toggle('hidden', bigQr); $('joinMini').classList.toggle('hidden', bigQr);
-    $('pcountTv').textContent = pk.players.length;
+    const activeN = pk.players.filter((p) => !p.paused).length;
+    $('pcountTv').textContent = activeN;
 
     if (!sp) {
       stage.innerHTML = `<div class="scan">Scan to join!</div>
         <div class="qrBox"><img src="${qrSrc}" alt="QR code" /></div>
         <div class="code">Room code <b>${esc(pk.code)}</b></div>
-        <div class="waiting">${pk.players.length ? 'Waiting for the host to pick…' : 'Type your nickname on your phone'}</div>`;
+        <div class="waiting">${activeN ? 'Waiting for the host to pick…' : 'Type your nickname on your phone'}</div>`;
     } else if (spinning) {
       if (pickAnimId !== sp.id) {
         pickAnimId = sp.id;
@@ -618,7 +619,7 @@
   function renderPickerWall(flashIds) {
     const flash = flashIds instanceof Set ? flashIds : new Set(flashIds ? [flashIds] : []);
     const wall = $('pwall'); if (!wall || !pk) return;
-    const list = pk.players.slice().sort((a, b) => a.joinedAt - b.joinedAt);
+    const list = pk.players.filter((p) => !p.paused).sort((a, b) => a.joinedAt - b.joinedAt); // paused people are off the TV
     if (!list.length) { wall.style.gridTemplateColumns = '1fr'; wall.innerHTML = `<div class="waiting" style="text-align:center;margin-top:4vh">No one yet. Scan the code!</div>`; return; }
     fitWall(wall, list.length);
     const sp = pk.spin;
