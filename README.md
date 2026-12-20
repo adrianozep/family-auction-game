@@ -123,7 +123,7 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 - **🤖 Automatic calling:** pick the pause after each number (**1, 2, 3, 4 or 5 seconds**) and press **▶ Start automatic**. The first number is called right away. Each number is read out completely (however many times you chose), then the app waits your pause and calls the next. A countdown shows on the TV and your screen. **⏸ Pause automatic** stops everything right away, even in the middle of reading a number. **▶ Continue automatic** re-reads that number if you paused mid-read, or calls the next one if it had finished. You can call numbers by hand anytime. It pauses itself when you press BINGO! and when a new round starts.
 - **🔁 Say it again** repeats the last number. **↩ Undo last call** takes back a number called by mistake.
 - **🎉 BINGO!:** after you check the card, press it (type who won if you like). The TV plays the fanfare with confetti.
-- **↩ Oops, not a Bingo! Back to the game:** if someone called Bingo by mistake, this returns to the same game with all called numbers kept. Calling the next number does the same.
+- **🎉 BINGO!** stops the reader right away. **↩ Oops, not a Bingo! Back to the game** returns to the same game with all called numbers kept; if the reader was cut off mid-number it says that number again, and if automatic calling was on it picks back up. Calling the next number also continues the game.
 - The TV's voice uses the browser's built-in speech. Click the TV screen once when you open it so sound is allowed.
 
 ## 🎲 Random Picker

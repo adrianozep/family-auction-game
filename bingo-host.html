@@ -35,6 +35,7 @@
   main { display: grid; grid-template-columns: 330px 1fr 430px; gap: 16px; padding: 16px; align-items: start; }
   @media (max-width: 1200px) { main { grid-template-columns: 1fr 1fr; } .center { grid-column: 1 / -1; order: -1; } }
   @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+  .rightCol { display: flex; flex-direction: column; gap: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
   .card h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted);
     display: flex; justify-content: space-between; align-items: center; }
@@ -43,24 +44,23 @@
   .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
 
   /* pattern picker */
-  .patterns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .pat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; }
+  .patterns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .pat { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px; font-size: 11.5px; line-height: 1.15; }
   .pat.on { background: var(--gold); color: #1a1530; border-color: transparent; }
-  .mini { display: grid; grid-template-columns: repeat(5, 10px); gap: 2px; }
-  .mini i { width: 10px; height: 10px; border-radius: 2px; background: rgba(255,255,255,.18); }
+  .mini { display: grid; grid-template-columns: repeat(5, 7px); gap: 1.5px; }
+  .mini i { width: 7px; height: 7px; border-radius: 1.5px; background: rgba(255,255,255,.18); }
   .mini i.on { background: var(--pink); }
   .pat.on .mini i { background: rgba(0,0,0,.15); }
   .pat.on .mini i.on { background: #1a1530; }
 
   .customBox { margin-top: 10px; background: #17133a; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
   .clabel { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
-  .editor { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .editor { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-width: 190px; margin: 0 auto; }
   .editor .eh { text-align: center; font-weight: 900; font-size: 16px; }
   .editor .ec { aspect-ratio: 1; border-radius: 8px; background: rgba(255,255,255,.12); border: 1px solid var(--line); cursor: pointer;
     display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: var(--muted); user-select: none; }
   .editor .ec.on { background: var(--pink); border-color: var(--pink); color: #2b0a1c; }
   .editor .ec:hover { filter: brightness(1.2); }
-  .patterns .pat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .vlabel { color: var(--muted); font-size: 13px; margin: 14px 0 6px; }
   .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #17133a; border: 1px solid var(--line);
     border-radius: 12px; padding: 10px 12px; margin-top: 14px; cursor: pointer; }
@@ -82,26 +82,26 @@
   /* center */
   .center { text-align: center; }
   .nowLbl { color: var(--muted); letter-spacing: 3px; text-transform: uppercase; font-size: 13px; }
-  .ball { --bc: #fff; width: 190px; height: 190px; border-radius: 50%; margin: 10px auto; display: flex; flex-direction: column; align-items: center;
+  .ball { --bc: #fff; width: 150px; height: 150px; border-radius: 50%; margin: 6px auto; display: flex; flex-direction: column; align-items: center;
     justify-content: center; background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--bc) 60%);
     box-shadow: inset -10px -14px 0 rgba(0,0,0,.18), 0 10px 0 rgba(0,0,0,.25); color: #14112b; }
-  .ball .bL { font-size: 46px; font-weight: 900; line-height: 1; }
-  .ball .bN { font-size: 76px; font-weight: 900; line-height: .95; }
+  .ball .bL { font-size: 36px; font-weight: 900; line-height: 1; }
+  .ball .bN { font-size: 60px; font-weight: 900; line-height: .95; }
   .ball.empty { color: #f5f3ff; background: radial-gradient(circle at 35% 30%, #6b62b8 0 14%, #2a2459 64%); }
   .ball.empty .bN { font-size: 24px; }
   .ball.sm { width: 46px; height: 46px; margin: 0; box-shadow: inset -3px -4px 0 rgba(0,0,0,.18); flex: none; }
   .ball.sm .bL { font-size: 12px; } .ball.sm .bN { font-size: 18px; }
   .counts { color: var(--muted); }
   .counts b { color: var(--text); }
-  .callBtn { width: 100%; max-width: 520px; font-size: 26px; padding: 20px; border-radius: 16px; margin-top: 12px; }
-  .autoBox { margin: 18px auto 0; max-width: 520px; border: 2px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
+  .callBtn { width: 100%; max-width: 520px; font-size: 24px; padding: 16px; border-radius: 16px; margin-top: 10px; }
+  .autoBox { margin: 12px auto 0; max-width: 520px; border: 2px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
   .autoBox.on { border-color: var(--pink); box-shadow: 0 0 0 4px rgba(255,122,184,.15); }
   .autoHead { font-weight: 900; font-size: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
   .autoState { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #3d3a5c; color: var(--muted); letter-spacing: 1px; }
   .autoBox.on .autoState { background: var(--pink); color: #2b0a1c; }
   .autoBar { height: 8px; border-radius: 99px; background: #17133a; margin-top: 10px; overflow: hidden; }
   .autoBar div { height: 100%; width: 0; background: var(--pink); border-radius: 99px; }
-  .bingoBox { margin: 18px auto 0; max-width: 520px; border: 2px dashed var(--line); border-radius: 14px; padding: 12px; }
+  .bingoBox { margin: 12px auto 0; max-width: 520px; border: 2px dashed var(--line); border-radius: 14px; padding: 12px; }
   .winner { margin: 18px auto 0; max-width: 520px; background: rgba(255,122,184,.15); border: 2px solid var(--pink); border-radius: 14px; padding: 14px;
     font-size: 22px; font-weight: 900; }
 
@@ -161,35 +161,6 @@
       <div class="hint">The TV shows an example card so everyone knows what to look for.</div>
     </div>
 
-    <div class="sect">
-      <h3><span>Say each number</span></h3>
-      <div class="chips" id="repeatChips">
-        <button data-times="0">Off</button>
-        <button data-times="1">1×</button>
-        <button data-times="2">2×</button>
-        <button data-times="3">3×</button>
-      </div>
-      <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
-
-      <div class="vlabel">Pause between reads</div>
-      <div class="chips" id="gapChips">
-        <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
-        <button data-gap="2500">2.5s</button><button data-gap="3000">3s</button>
-      </div>
-
-      <div class="switchRow" id="esRow" role="switch" tabindex="0">
-        <div><div class="lbl">🇲🇽 Also say it in Spanish</div><div class="sub" id="esSub">OFF: English only</div></div>
-        <div class="switch" id="esSwitch"></div>
-      </div>
-      <div id="orderBox" class="hidden">
-        <div class="vlabel">How to call it</div>
-        <div class="orders" id="orders">
-          <button data-order="grouped"><b>English first, then Spanish</b><span>B 7, B 7 → be siete, be siete</span></button>
-          <button data-order="alternate"><b>Take turns</b><span>B 7 → be siete → B 7 → be siete</span></button>
-        </div>
-      </div>
-      <div class="preview" id="voicePreview"></div>
-    </div>
   </div>
 
   <!-- CENTER: calling -->
@@ -229,17 +200,48 @@
         <button id="keepBtn">↩ Oops, not a Bingo! Back to the game</button>
         <button class="gold" id="winNewBtn">🔄 New round</button>
       </div>
-      <div class="hint">Called by mistake? Go back to the same game. Every number already called stays called.</div>
+      <div class="hint">Called by mistake? Go back to the same game. Every number already called stays called. If the reader was cut off, it says that number again.</div>
     </div>
   </div>
 
-  <!-- RIGHT: board -->
+  <!-- RIGHT: board + voice settings -->
+  <div class="rightCol">
   <div class="card">
     <h3><span>Called numbers</span></h3>
     <div class="boardEl" id="board"></div>
     <div class="sect">
       <h3><span>Last called</span></h3>
       <div class="recent" id="recent"></div>
+    </div>
+  </div>
+    <div class="card">
+      <h3><span>Say each number</span></h3>
+      <div class="chips" id="repeatChips">
+        <button data-times="0">Off</button>
+        <button data-times="1">1×</button>
+        <button data-times="2">2×</button>
+        <button data-times="3">3×</button>
+      </div>
+      <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
+
+      <div class="vlabel">Pause between reads</div>
+      <div class="chips" id="gapChips">
+        <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
+        <button data-gap="2500">2.5s</button><button data-gap="3000">3s</button>
+      </div>
+
+      <div class="switchRow" id="esRow" role="switch" tabindex="0">
+        <div><div class="lbl">🇲🇽 Also say it in Spanish</div><div class="sub" id="esSub">OFF: English only</div></div>
+        <div class="switch" id="esSwitch"></div>
+      </div>
+      <div id="orderBox" class="hidden">
+        <div class="vlabel">How to call it</div>
+        <div class="orders" id="orders">
+          <button data-order="grouped"><b>English first, then Spanish</b><span>B 7, B 7 → be siete, be siete</span></button>
+          <button data-order="alternate"><b>Take turns</b><span>B 7 → be siete → B 7 → be siete</span></button>
+        </div>
+      </div>
+      <div class="preview" id="voicePreview"></div>
     </div>
   </div>
 </main>
@@ -262,7 +264,7 @@
   // Pattern buttons with tiny example grids
   $('patterns').innerHTML = Bingo.ORDER.map((k) => {
     const on = new Set(Bingo.PATTERNS[k].frames[0]);
-    return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${k === 'custom' ? '✏️ Custom' : Bingo.PATTERNS[k].name}</button>`;
+    return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${({ line: '5 in a Row', corners: '4 Corners', full: 'Full Card', h: 'Letter H', custom: '✏️ Custom' })[k]}</button>`;
   }).join('');
 
   // ---- Connect (same host key as every game) ----
