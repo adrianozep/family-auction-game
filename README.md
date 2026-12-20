@@ -207,3 +207,5 @@ Set how many of each (1 to 5) and switch each one on or off. Then choose whether
 After a spin lands, the TV shows the result until you press **🎡 Back to the wheel** on the host screen (or just press SPIN again).
 
 **Prize colors** (dropdown under the prize box): 🌈 Rainbow, 🎲 Random, or one color (green, blue, purple, pink, orange, yellow, teal). With one color, slices alternate light and dark shades so they're easy to tell apart. Special slices always stay red (Skip a turn) and black (Steal a prize).
+
+**Random Picker:** the TV never shows who can't be picked (no 💤). The shuffle flashes over everyone in the game, including people sitting out, so it stays a surprise. Who's sitting out is only shown on the host screen.

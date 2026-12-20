@@ -279,6 +279,8 @@ function registerPicker(socket) {
     picker.spin = {
       id: crypto.randomBytes(4).toString('hex'),
       pool: pool.map((p) => ({ id: p.id, name: p.name })),
+      // the TV flashes over everyone in the game (also people who can't be picked this time), so it stays a surprise
+      show: online.map((p) => ({ id: p.id, name: p.name })),
       picked,
       startedAt: Date.now(),
       duration: PICK_MS,

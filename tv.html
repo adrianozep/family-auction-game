@@ -640,9 +640,7 @@
       if (pickAnimId !== sp.id) {
         pickAnimId = sp.id;
         const k = sp.picked.length;
-        const sitting = (pk.restingIds || []).map((id) => (pk.players.find((p) => p.id === id) || {}).name).filter(Boolean);
-        stage.innerHTML = `<div class="lbl">🎲 Picking ${k === 1 ? '1 person' : k + ' people'}…</div><div class="rolling" id="rolling" style="font-size:${k === 1 ? 8 : k === 2 ? 6 : 4.5}vh"></div>
-          ${sitting.length ? `<div class="code">💤 Sitting out this pick: ${sitting.map(esc).join(', ')}</div>` : ''}`;
+        stage.innerHTML = `<div class="lbl">🎲 Picking ${k === 1 ? '1 person' : k + ' people'}…</div><div class="rolling" id="rolling" style="font-size:${k === 1 ? 8 : k === 2 ? 6 : 4.5}vh"></div>`;
         runPickAnimation(sp);
       }
     } else if (stage.dataset.done !== sp.id + pk.rule + pk.players.filter((p) => p.paused).map((p) => p.id).join()) {
@@ -653,8 +651,7 @@
       const n = shown.length;
       const fs = n === 1 ? 13 : n <= 2 ? 10 : n <= 4 ? 7.5 : n <= 6 ? 6 : 5; // fitPicked() shrinks this if needed
       stage.innerHTML = `<div class="lbl">🎉 ${n === 1 ? 'Picked!' : `${n} people picked!`}</div>
-        <div class="pickedNames">${shown.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>
-        ${pk.rule === 'rest' ? `<div class="code">💤 They sit out the next pick, so someone else gets a turn!</div>` : ''}`;
+        <div class="pickedNames">${shown.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>`;
       fitPicked();
     }
     renderPickerWall();
@@ -690,7 +687,7 @@
     const picked = new Set(sp && sp.done ? sp.picked.map((p) => p.id) : []);
     const resting = new Set(pk.restingIds || []);
     wall.innerHTML = list.map((p) => {
-      const rest = resting.has(p.id) && !picked.has(p.id);
+      const rest = false; // who's sitting out is only shown on the host screen
       return `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${rest ? 'resting' : ''}">
       <div class="n">${rest ? '💤 ' : ''}${esc(p.name)}</div></div>`;
     }).join('');
@@ -699,7 +696,8 @@
 
   // Flash through names, slowing down, then reveal (the server already chose)
   function runPickAnimation(sp) {
-    const pool = sp.pool.length ? sp.pool : sp.picked;
+    // flash over everyone in the game (the TV never shows who can't be picked)
+    const pool = (sp.show && sp.show.length) ? sp.show : sp.pool.length ? sp.pool : sp.picked;
     const end = sp.startedAt + sp.duration;
     const step = () => {
       if (!pk || !pk.spin || pk.spin.id !== sp.id || view !== 'picker') return;
