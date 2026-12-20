@@ -124,6 +124,7 @@
       <div class="row" style="margin-bottom:8px">
         <button id="pauseAllBtn" class="grow" title="Take everyone out of the game for now">⏸ Pause all</button>
         <button id="unpauseAllBtn" class="grow" title="Put everyone back in the game">▶ Unpause all</button>
+        <button id="removeAllBtn" class="grow" title="Clear every name">🗑 Remove everyone</button>
       </div>
       <div class="hint" style="margin:-2px 0 10px"><b>⏸ Pause</b> takes someone out for now: they leave the TV and can't be picked, but stay logged in. <b>▶ Unpause</b> puts them back.</div>
       <div class="plist" id="plist"></div>
@@ -186,6 +187,7 @@
   });
   $('pauseAllBtn').onclick = () => st && st.players.length && confirm('Pause everyone? They leave the TV and can\'t be picked until you unpause them.') && socket.emit('picker:pauseAll', { paused: true });
   $('unpauseAllBtn').onclick = () => socket.emit('picker:pauseAll', { paused: false });
+  $('removeAllBtn').onclick = () => st && st.players.length && confirm('Remove every name from the Random Picker? They can scan the QR code to join again.') && socket.emit('picker:removeAll');
   $('plist').addEventListener('click', (e) => {
     const pz = e.target.closest('[data-pause]');
     if (pz) { socket.emit('picker:pause', { id: pz.dataset.pause, paused: pz.dataset.paused !== '1' }); return; }

@@ -209,3 +209,8 @@ After a spin lands, the TV shows the result until you press **🎡 Back to the w
 **Prize colors** (dropdown under the prize box): 🌈 Rainbow, 🎲 Random, or one color (green, blue, purple, pink, orange, yellow, teal). With one color, slices alternate light and dark shades so they're easy to tell apart. Special slices always stay red (Skip a turn) and black (Steal a prize).
 
 **Random Picker:** the TV never shows who can't be picked (no 💤). The shuffle flashes over everyone in the game, including people sitting out, so it stays a surprise. Who's sitting out is only shown on the host screen.
+
+### Log out and Remove everyone
+**🔒 Log out** on any host screen logs out every host screen that's open, on this device and others, and clears the saved key. Next time, enter your host key again.
+
+**🗑 Remove everyone** (Auction Night, next to Players; Random Picker, next to Pause all / Unpause all) clears every name but keeps the same QR code, so people can scan and join again. In Auction Night, end or cancel the round first.

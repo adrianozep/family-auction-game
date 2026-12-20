@@ -90,6 +90,8 @@ window.HostAuth = (() => {
       const msgs = { wrong: 'That host key is not right. Tap 👁 Show to check what you typed.', nokey: 'No host key yet. Create one below.', short: 'Make it at least 4 characters.' };
       showGate(msgs[reason] || 'Could not open the host controls. Try again.');
     });
+    // Log out was pressed on any host screen: this one logs out too
+    socket.on('hostLoggedOut', () => loggedOut(socket));
     socket.on('hostState', () => {
       store.set(key);
       if (!authed) {
@@ -113,13 +115,25 @@ window.HostAuth = (() => {
     else showGate();
   }
 
+  const LOGGED_OUT_MSG = 'Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.';
+  function loggedOut(sk) {
+    store.clear();
+    if (sk) { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }
+    if (socket === sk) socket = null;
+    if (authed || !$('gate') || $('gate').classList.contains('hidden')) showGate(LOGGED_OUT_MSG);
+  }
+  // Logged out in another tab on this device: log out here too
+  window.addEventListener('storage', (e) => { if (e.key === KEY_STORE && !e.newValue && authed) loggedOut(socket); });
+
   // Logging out closes the game room (new QR code next time) and locks this device
   function logout() {
     store.clear();
-    const sk = socket; socket = null;
+    const sk = socket; socket = null; authed = false;
     if (sk) {
+      sk.removeAllListeners(); // stop listening right away, so nothing logs this screen back in
+      sk.io.opts.reconnection = false;
       sk.emit('host:closeRoom');
-      setTimeout(() => { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }, 400);
+      setTimeout(() => sk.disconnect(), 400);
     }
     showGate('Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.');
   }

@@ -152,6 +152,10 @@ function resetAuction() {
 
 // Close the game room: everyone is removed, games reset, and a new QR code is made
 function closeRoom() {
+  // Log out every host screen that's open (this tab, other tabs, other devices) before anything else is sent,
+  // so none of them sneaks back in
+  io.to('host').emit('hostLoggedOut');
+  io.in('host').socketsLeave('host');
   for (const p of players.values()) {
     if (p.socketId) io.to(p.socketId).emit('kicked', 'The host closed this game room. Scan the new QR code on the TV to join again.');
   }
@@ -237,6 +241,14 @@ function registerPicker(socket) {
     if (!p) return;
     if (p.socketId) io.to(p.socketId).emit('pick:kicked', 'You were removed by the host.');
     pickerPlayers.delete(p.token); pickerById.delete(p.id); picker.pickedIds.delete(p.id); picker.lastIds.delete(p.id);
+  }));
+  socket.on('picker:removeAll', act(() => {
+    if (picker.spin && !picker.spin.done) return hostToast(socket, 'Wait for the pick to finish');
+    for (const p of pickerPlayers.values()) {
+      if (p.socketId) io.to(p.socketId).emit('pick:kicked', 'The host cleared the list. Scan the QR code on the TV to join again.');
+    }
+    pickerPlayers.clear(); pickerById.clear();
+    picker.spin = null; picker.history = []; picker.pickedIds = new Set(); picker.lastIds = new Set();
   }));
   socket.on('picker:count', act(({ n }) => {
     const v = Math.round(Number(n));
@@ -1034,6 +1046,16 @@ io.on('connection', (socket) => {
       players.delete(p.token);
       byPublicId.delete(p.id);
       dropLeaderIfRemoved(p);
+    });
+
+    // Remove every player (same room and QR code; they can scan and join again)
+    on('host:removeAll', () => {
+      if (isLive()) return socket.emit('toast', 'End or cancel the round first');
+      for (const p of players.values()) {
+        if (p.socketId) io.to(p.socketId).emit('kicked', 'The host cleared the player list. Scan the QR code on the TV to join again.');
+      }
+      players.clear();
+      byPublicId.clear();
     });
 
     // --- auction ---

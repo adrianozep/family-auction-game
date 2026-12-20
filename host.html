@@ -261,7 +261,7 @@
     <!-- RIGHT: players -->
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
-        <h3 style="margin:0">Players</h3>
+        <h3 style="margin:0">Players <button id="removeAllBtn" style="padding:4px 8px;font-size:12px;margin-left:6px;letter-spacing:0;text-transform:none">🗑 Remove everyone</button></h3>
         <div class="pcount"><b id="pCount">0</b> / <span id="maxP">100</span> · <span id="online">0</span> online</div>
       </div>
       <div class="row" style="margin-bottom:8px;justify-content:space-between">
@@ -363,6 +363,8 @@
     socket.on('connect', () => $('conn').classList.add('hidden'));
     socket.on('disconnect', () => { if (state) $('conn').classList.remove('hidden'); });
     socket.on('toast', toast);
+    // Log out was pressed on any host screen: this one logs out too
+    socket.on('hostLoggedOut', () => forceLogout());
     socket.on('hostState', (s) => {
       store.set(key);
       if (location.search) history.replaceState(null, '', '/host'); // keep one clean link
@@ -521,13 +523,24 @@
     if (t && /\r|\n/.test(t)) { e.preventDefault(); addPlayers(t.split(/\r?\n/)); }
   });
   $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
+  $('removeAllBtn').onclick = () => state && state.players.length && confirm('Remove every player? Their phones leave the game. They can scan the same QR code to join again.') && send('host:removeAll');
+  function forceLogout() {
+    store.clear();
+    const sk = socket; socket = null;
+    if (sk) { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }
+    state = null; window._askedTv = false;
+    showGate('Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.');
+  }
+  window.addEventListener('storage', (e) => { if (e.key === KEY_STORE && !e.newValue && socket) forceLogout(); });
   $('logoutBtn').onclick = () => {
     if (!confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)')) return;
     store.clear();
     const sk = socket; socket = null;
     if (sk) {
+      sk.removeAllListeners(); // stop listening right away, so nothing logs this screen back in
+      sk.io.opts.reconnection = false;
       sk.emit('host:closeRoom');
-      setTimeout(() => { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }, 400);
+      setTimeout(() => sk.disconnect(), 400);
     }
     state = null; window._askedTv = false;
     showGate('Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.');
