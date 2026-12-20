@@ -74,21 +74,34 @@ window.Bingo = (() => {
     speechSynthesis.onvoiceschanged = pickVoice;
   }
   const SPOKEN = { B: 'B', I: 'I', N: 'N', G: 'G', O: 'O' };
-  function say(n, times) {
-    if (!window.speechSynthesis || !times) return;
+  // Says "B... 7" `times` times with a clear pause between, then calls onDone when finished
+  const REPEAT_GAP_MS = 1400;
+  let sayToken = 0;
+  function say(n, times, onDone) {
+    const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
+    if (!window.speechSynthesis || !times) return done();
+    const token = ++sayToken;
     speechSynthesis.cancel(); // a new call replaces anything still being said
     const L = letterOf(n);
-    for (let i = 0; i < times; i++) {
+    let i = 0;
+    const speakOne = () => {
+      if (token !== sayToken) return; // a newer number took over
       const u = new SpeechSynthesisUtterance(`${SPOKEN[L]}... ${n}`);
       if (voice) u.voice = voice;
       u.rate = 0.85; u.pitch = 1; u.volume = 1;
+      let finished = false;
+      const next = () => {
+        if (finished || token !== sayToken) return;
+        finished = true; clearTimeout(safety);
+        i++;
+        if (i < times) setTimeout(speakOne, REPEAT_GAP_MS);
+        else done();
+      };
+      u.onend = next; u.onerror = next;
+      const safety = setTimeout(next, 6000); // some browsers forget to say they finished
       speechSynthesis.speak(u);
-      if (i < times - 1) {
-        const pause = new SpeechSynthesisUtterance(' ');
-        pause.volume = 0; pause.rate = 0.5;
-        speechSynthesis.speak(pause);
-      }
-    }
+    };
+    speakOne();
   }
   // Browsers only allow speech after a click; call this from a click handler
   function unlockVoice() {

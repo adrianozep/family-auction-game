@@ -173,13 +173,14 @@
 
     <div class="autoBox" id="autoBox">
       <div class="autoHead">🤖 Automatic calling <span class="autoState" id="autoState">OFF</span></div>
+      <div class="small" style="color:var(--muted);font-size:13px;margin:-4px 0 6px">Pause after each number is read out:</div>
       <div class="chips" id="autoChips">
-        <button data-sec="5">5s</button><button data-sec="10">10s</button><button data-sec="15">15s</button>
-        <button data-sec="20">20s</button><button data-sec="30">30s</button><button data-sec="60">60s</button>
+        <button data-sec="1">1s</button><button data-sec="2">2s</button><button data-sec="3">3s</button>
+        <button data-sec="4">4s</button><button data-sec="5">5s</button>
       </div>
       <button class="pink" id="autoBtn" style="width:100%;margin-top:10px;font-size:20px;padding:14px">▶ Start automatic</button>
       <div class="autoBar"><div id="autoFill"></div></div>
-      <div class="hint" id="autoHint">Calls a new number every few seconds on its own. You can still call numbers yourself anytime.</div>
+      <div class="hint" id="autoHint">Calls numbers on its own: it waits until each number is fully read out, then pauses before the next.</div>
     </div>
 
     <div class="bingoBox" id="bingoBox">
@@ -297,7 +298,8 @@
   setInterval(() => {
     if (!bs) return;
     const a = bs.auto;
-    if (!a.running || !a.nextAt) { $('autoFill').style.width = '0'; return; }
+    if (!a.running) { $('autoFill').style.width = '0'; return; }
+    if (!a.nextAt) { $('autoFill').style.width = '0'; $('autoHint').textContent = '🗣 Reading the number out loud…'; return; }
     const left = Math.max(0, a.nextAt - (Date.now() + clockOffset));
     $('autoFill').style.width = (100 * (1 - left / a.ms)) + '%';
     $('autoHint').textContent = `Next number in ${Math.ceil(left / 1000)}s. Press ⏸ Pause automatic to take over by hand.`;
@@ -339,7 +341,7 @@
     $('autoBtn').disabled = !a.running && !bs.left;
     document.querySelectorAll('#autoChips [data-sec]').forEach((b) => b.classList.toggle('on', Number(b.dataset.sec) * 1000 === a.ms));
     if (!a.running) $('autoHint').textContent = bs.winner ? 'Paused for the BINGO! check. Press Continue to keep going.'
-      : 'Calls a new number every few seconds on its own. You can still call numbers yourself anytime.';
+      : 'Calls numbers on its own: it waits until each number is fully read out, then pauses before the next.';
     document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b.dataset.pat === bs.pattern));
     $('customBox').classList.toggle('hidden', bs.pattern !== 'custom');
     const cset = new Set(bs.customCells);

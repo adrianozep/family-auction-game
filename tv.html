@@ -363,7 +363,7 @@
       case 'pickerDone': SFX.play('wheelWin'); setTimeout(confetti, 150); break;
       case 'bingoCall':
         SFX.play('bingoBall');
-        setTimeout(() => Bingo.say(f.n, f.repeat), 450);
+        setTimeout(() => Bingo.say(f.n, f.repeat, () => { if (!f.again) socket.emit('bingo:spoken', { callId: f.callId }); }), 450);
         break;
       case 'bingoWin':
         SFX.play('bingoWin'); setTimeout(confetti, 200); setTimeout(confetti, 1800);
@@ -690,8 +690,9 @@
   setInterval(() => {
     const el = document.getElementById('autoTv'); if (!el || !bs) return;
     const a = bs.auto;
-    if (!a || !a.running || !a.nextAt) { el.classList.add('hidden'); return; }
+    if (!a || !a.running) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
+    if (!a.nextAt) { $('autoTxt').textContent = '🤖 Reading the number…'; $('autoTvFill').style.width = '0'; return; }
     const left = Math.max(0, a.nextAt - (Date.now() + clockOffset));
     $('autoTxt').textContent = `🤖 Next number in ${Math.ceil(left / 1000)}…`;
     $('autoTvFill').style.width = (100 * (1 - left / a.ms)) + '%';
