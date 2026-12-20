@@ -197,7 +197,7 @@ A player can only bid what they have. If the current bid is more than their mone
 
 ### Spin the Wheel: special slices
 Under the prize list on the host screen, **Special slices** adds two kinds of slices:
-- **⏭ Skip a turn** (bright red)
+- **⏭ Skip a turn** (grey)
 - **🦹 Steal a prize** (black)
 
 Set how many of each (1 to 5) and switch each one on or off. Then choose whether they **Stay on the wheel** all game or **Come off when they land**. A landed special isn't a prize, so it's never added to Prizes won. **Steal a prize can't land until someone has won a real prize.**
