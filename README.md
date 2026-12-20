@@ -186,6 +186,8 @@ When a new version of the app is published, every open screen (TV, host screens,
 Note: game data lives in memory. Restarting the server starts a fresh game.
 
 ### Host screens fit your screen
-On a laptop or desktop, every host screen (Auction Night, Spin the Wheel, Bingo, Random Picker) stretches to fill the whole window, with no page scrolling and no empty space. The big things (current bid, the wheel, the Bingo ball and board, the PICK button) grow on bigger screens and shrink on smaller ones. Long lists (players, prizes, people) scroll inside their own box. The Random Picker host shows only the last 3 picks.
+On a laptop or desktop, the Bingo and Spin the Wheel host screens stretch to fill the whole window, with no page scrolling and no empty space. The wheel and the Bingo ball and board grow on bigger screens and shrink on smaller ones. A long prize list scrolls inside its own box. The Random Picker host shows only the last 3 picks.
+
+**Going Home (or switching to another game) pauses the game you left:** Bingo's automatic calling pauses (press ▶ Continue automatic to carry on; a number that was cut off is read again), and a running Auction Night timer pauses (press ▶ Resume timer).
 
 In Bingo, if you press 🎉 BINGO! while a number is being read, both ↩ Oops and ▶ Continue automatic read that same number again before carrying on.

@@ -275,9 +275,27 @@ function registerPicker(socket) {
 
 // Switch what the TV shows and tell every screen
 const GAMES = ['home', 'auction', 'wheel', 'bingo', 'picker'];
+// Pause whatever is running in a game when the TV leaves it. The host continues it with the usual buttons.
+function pauseGame(g) {
+  if (g === 'bingo' && bingo.autoRunning) {
+    bingo.rereadOnResume = !!bingo.reading; // cut off mid-read: say that number again on Continue
+    bingoStopAuto();
+    bingo.speaking = null;
+    fx('bingoStopVoice');
+  } else if (g === 'bingo' && bingo.speaking) {
+    bingo.speaking = null;
+    fx('bingoStopVoice');
+  }
+  if (g === 'auction' && isLive() && round.endsAt) {
+    round.pausedMs = Math.max(1000, round.endsAt - Date.now());
+    round.endsAt = null;
+    clearTimer();
+  }
+}
 function setActiveGame(g) {
   if (!GAMES.includes(g)) return;
   if (activeGame !== g) {
+    pauseGame(activeGame); // leaving a game (e.g. going Home) pauses it, so nothing keeps running off-screen
     activeGame = g;
     fx('switchGame', { game: g });
   }

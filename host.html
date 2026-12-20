@@ -116,29 +116,6 @@
   .brand .gameTag { color: #1a1530; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
-
-  /* Auto-fit: on a laptop/desktop the host screen fills the window exactly (no page scrolling).
-     Long player lists scroll inside their own box. */
-  @media (min-width: 1151px) {
-    #app { display: flex; flex-direction: column; height: 100vh; }
-    main { flex: 1; min-height: 0; align-items: stretch; grid-template-columns: minmax(280px, 22%) 1fr minmax(400px, 31%); }
-    main > * { min-height: 0; }
-    .stack > .card:last-child { flex: 1; min-height: 0; overflow: auto; }
-    .auction { display: flex; flex-direction: column; justify-content: space-evenly; overflow: auto; }
-    .item-name { font-size: clamp(20px, 3vh, 36px); }
-    .price { font-size: clamp(48px, min(9vw, 12vh), 170px); }
-    .twoRows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .twoRows input { min-width: 0; }
-    .lockbox { margin: clamp(6px, 1.4vh, 14px) auto; padding: clamp(8px, 1.6vh, 16px); }
-    .lockbox { font-size: clamp(18px, 2.6vh, 30px); max-width: 680px; }
-    .timerBig { font-size: clamp(32px, 5.5vh, 84px); margin: 0; }
-    main > .card:last-child { display: flex; flex-direction: column; overflow: hidden; }
-    .plist { flex: 1; max-height: none; min-height: 0; }
-    @media (max-height: 820px) { .top { padding: 8px 18px; } main { padding: 10px; gap: 10px; } .card { padding: 12px; }
-      .auction button { padding-top: 8px; padding-bottom: 8px; } .auction input { padding-top: 8px; padding-bottom: 8px; }
-      .auction .switchRow { padding: 6px 12px; } .auction .switchRow .sub { display: none; } }
-    @media (max-height: 940px) { .auction .raise button { padding-top: 10px; padding-bottom: 10px; } }
-  }
 </style>
 </head>
 <body>
@@ -257,15 +234,13 @@
           <button class="blue" data-raise="15">+15</button>
           <button class="blue" data-raise="20">+20</button>
         </div>
-        <div class="twoRows">
         <div class="row" style="margin-top:8px">
-          <input id="customRaise" type="number" inputmode="numeric" placeholder="Raise by $" class="grow" />
+          <input id="customRaise" type="number" inputmode="numeric" placeholder="Custom raise $" class="grow" />
           <button class="blue" id="customRaiseBtn">+ Raise</button>
         </div>
         <div class="row" style="margin-top:8px">
-          <input id="setBidInput" type="number" inputmode="numeric" placeholder="Set bid to exactly $" class="grow" />
+          <input id="setBidInput" type="number" inputmode="numeric" placeholder="Or set bid to exactly $" class="grow" />
           <button id="setBidBtn">Set bid</button>
-        </div>
         </div>
         <label class="small" style="margin-top:12px">Timer</label>
         <div class="row">
