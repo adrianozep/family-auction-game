@@ -157,7 +157,7 @@ const picker = {
 };
 let pickerTimer = null;
 function broadcastPicker() {
-  const list = [...pickerPlayers.values()].map((p) => ({ id: p.id, name: p.name, connected: p.connected, joinedAt: p.joinedAt }));
+  const list = [...pickerPlayers.values()].map((p) => ({ id: p.id, name: p.name, connected: p.connected, joinedAt: p.joinedAt, manual: !!p.manual }));
   io.to(['tv', 'host', 'pickplayers']).emit('pickerState', {
     count: picker.count,
     noRepeat: picker.noRepeat,
@@ -176,6 +176,19 @@ function broadcastPicker() {
 function registerPicker(socket) {
   const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastPicker(); };
   socket.on('picker:showOnTv', () => setActiveGame('picker'));
+  // Host adds people by hand (no phone needed). They can always be picked.
+  socket.on('picker:add', act(({ names }) => {
+    const list = (Array.isArray(names) ? names : [names]).map((n) => cleanName(n)).filter(Boolean);
+    const taken = [];
+    for (const n of list) {
+      if (pickerPlayers.size >= MAX_PLAYERS) { hostToast(socket, 'The room is full (100 people)'); break; }
+      if ([...pickerPlayers.values()].some((p) => p.name.toLowerCase() === n.toLowerCase())) { taken.push(n); continue; }
+      const t = 'manual-' + crypto.randomBytes(12).toString('hex');
+      const p = { token: t, id: crypto.randomBytes(6).toString('hex'), name: n, socketId: null, connected: true, manual: true, joinedAt: Date.now() };
+      pickerPlayers.set(t, p); pickerById.set(p.id, p);
+    }
+    if (taken.length) hostToast(socket, `Already in the list: ${taken.join(', ')}`);
+  }));
   socket.on('picker:kick', act(({ id }) => {
     const p = pickerById.get(id);
     if (!p) return;

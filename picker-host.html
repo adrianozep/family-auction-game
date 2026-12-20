@@ -55,6 +55,7 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); } .dot.off { background: #666; }
   .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .p.picked .pname { color: var(--teal); }
+  .tag { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
   .p button { padding: 4px 9px; font-size: 13px; }
   .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; max-width: 90%; }
@@ -99,8 +100,13 @@
 
     <div class="card">
       <h3><span>People in the room</span><b id="pcount">0</b></h3>
-      <div class="hint" style="margin:-4px 0 10px">The Random Picker has its own QR code on the TV (separate from Auction Night). Everyone scans it and types a nickname. Only people who are online (green dot) can be picked.</div>
+      <div class="hint" style="margin:-4px 0 10px">The Random Picker has its own QR code on the TV (separate from Auction Night). Everyone scans it and types a nickname, or you add people below. Only people who are online (green dot) can be picked; people you add can always be picked.</div>
       <div class="hint" style="margin:-4px 0 10px">Room code: <b id="roomCode" style="color:var(--text)">—</b></div>
+      <div class="row" style="margin-bottom:6px">
+        <input id="addName" class="grow" maxlength="60" placeholder="Add a person by name" autocomplete="off" />
+        <button class="teal" id="addBtn">+ Add</button>
+      </div>
+      <div class="hint" style="margin:0 0 12px">For people without a phone. Same name rules: 10 characters plus 2 emoji. Tip: paste a list, one name per line.</div>
       <input id="search" placeholder="Search…" style="width:100%;margin-bottom:8px" />
       <div class="plist" id="plist"></div>
     </div>
@@ -148,6 +154,13 @@
   $('clearBtn').onclick = () => st && st.history.length && confirm('Clear the list of past picks? Everyone can be picked again.') && socket.emit('picker:clear');
   $('showOnTv').onclick = () => socket.emit('picker:showOnTv');
   $('search').oninput = () => render();
+  const addNames = (names) => { names = names.map((n) => n.trim()).filter(Boolean); if (names.length) socket.emit('picker:add', { names }); };
+  $('addBtn').onclick = () => { addNames([$('addName').value]); $('addName').value = ''; $('addName').focus(); };
+  $('addName').onkeydown = (e) => { if (e.key === 'Enter') $('addBtn').click(); };
+  $('addName').addEventListener('paste', (e) => {
+    const t = (e.clipboardData || window.clipboardData).getData('text');
+    if (t && /\r|\n/.test(t)) { e.preventDefault(); addNames(t.split(/\r?\n/)); }
+  });
   $('plist').addEventListener('click', (e) => {
     const b = e.target.closest('[data-kick]');
     if (b && confirm(`Remove ${b.dataset.name} from the Random Picker?`)) socket.emit('picker:kick', { id: b.dataset.kick });
@@ -192,8 +205,8 @@
     const list = st.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => a.joinedAt - b.joinedAt);
     $('plist').innerHTML = list.length ? list.map((p) => `
       <div class="p ${picked.has(p.id) ? 'picked' : ''}"><div class="dot ${p.connected ? '' : 'off'}"></div>
-        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}</div>
-        <button data-kick="${p.id}" data-name="${esc(p.name)}">✕</button></div>`).join('')
+        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}${p.manual ? ' <span class="tag">added</span>' : ''}</div>
+        <button data-kick="${p.id}" data-name="${esc(p.name)}" title="Remove">✕ Remove</button></div>`).join('')
       : '<div style="color:var(--muted);padding:10px 0">No one yet. The QR code is on the TV.</div>';
   }
 </script>

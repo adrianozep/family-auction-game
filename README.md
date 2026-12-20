@@ -127,7 +127,9 @@ A separate game with its **own QR code and its own list of people** (not shared 
 - Choose how many to pick: **1, 2, 3, 4, 5** or type any number. Then press **🎲 PICK!** (or the space bar).
 - The TV flashes through the names, then reveals who was picked with confetti. Picked phones say "🎉 You were picked!"; everyone else sees "Not this time".
 - **Don't pick the same person twice:** switch it on to skip people already picked. **Clear picks** starts over.
-- Only people who are online (green dot) can be picked. ✕ removes someone.
+- **Add people yourself** with the "Add a person by name" box (for anyone without a phone; paste a list to add many). They can always be picked.
+- **✕ Remove** takes anyone off the list.
+- Only people who are online (green dot) can be picked.
 
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.
