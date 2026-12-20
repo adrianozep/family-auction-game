@@ -638,7 +638,7 @@ function tryBid(p, amount) {
   if (isFrozen()) return { ok: false, error: 'Final 5 seconds — bidding is closed' };
   if (toInt(amount) !== round.current) return { ok: false, error: 'The price just changed — check the new amount' };
   if (round.leader && round.leader.id === p.id && !leaderCanRebid) return { ok: false, error: `${p.name} is already winning` };
-  if (p.money < round.current) return { ok: false, error: `${p.name} doesn't have enough money` };
+  if (p.money < round.current) return { ok: false, error: `${p.name}'s funds are too low to bid $${round.current}` };
   round.leader = { id: p.id, name: p.name, amount: round.current };
   round.state = 'locked';
   fx('lock', { name: p.name, amount: round.current });
