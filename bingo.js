@@ -60,45 +60,77 @@ window.Bingo = (() => {
     return `<div class="ball ${cls}" style="--bc:${COLORS[L]}"><span class="bL">${L}</span><span class="bN">${n}</span></div>`;
   };
 
-  // ---- Voice: says "B... 7" the chosen number of times ----
-  let voice = null;
+  // ---- Voice: says "B... 7" (and "be... siete" in Spanish) ----
+  let voiceEn = null, voiceEs = null;
   function pickVoice() {
     const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-    voice =
+    voiceEn =
       vs.find((v) => /en[-_]US/i.test(v.lang) && /Google|Samantha|Aria|Jenny|Natural/i.test(v.name)) ||
-      vs.find((v) => /en[-_]US/i.test(v.lang)) ||
-      vs.find((v) => /^en/i.test(v.lang)) || null;
+      vs.find((v) => /en[-_]US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+    voiceEs =
+      vs.find((v) => /es[-_](US|MX)/i.test(v.lang) && /Google|Paulina|Natural|Dalia|Jorge/i.test(v.name)) ||
+      vs.find((v) => /es[-_](US|MX|419)/i.test(v.lang)) || vs.find((v) => /^es/i.test(v.lang)) || null;
   }
   if (window.speechSynthesis) {
     pickVoice();
     speechSynthesis.onvoiceschanged = pickVoice;
   }
+  const hasSpanishVoice = () => { pickVoice(); return !!voiceEs; };
   const SPOKEN = { B: 'B', I: 'I', N: 'N', G: 'G', O: 'O' };
-  // Says "B... 7" `times` times with a clear pause between, then calls onDone when finished
-  const REPEAT_GAP_MS = 1400;
+  const SPOKEN_ES = { B: 'be', I: 'i', N: 'ene', G: 'ge', O: 'o' };
+  const NUM_ES = ['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince',
+    'dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis',
+    'veintisiete','veintiocho','veintinueve'];
+  function numEs(n) {
+    if (n < 30) return NUM_ES[n];
+    const tens = { 3: 'treinta', 4: 'cuarenta', 5: 'cincuenta', 6: 'sesenta', 7: 'setenta' }[Math.floor(n / 10)];
+    const u = n % 10;
+    return u ? `${tens} y ${NUM_ES[u]}` : tens;
+  }
+  // The order of reads, e.g. 2 times + Spanish "grouped": en, en, es, es  /  "alternate": en, es, en, es
+  function readPlan(times, spanish, order) {
+    const plan = [];
+    if (!spanish) for (let i = 0; i < times; i++) plan.push('en');
+    else if (order === 'alternate') for (let i = 0; i < times; i++) plan.push('en', 'es');
+    else { for (let i = 0; i < times; i++) plan.push('en'); for (let i = 0; i < times; i++) plan.push('es'); }
+    return plan;
+  }
+  // Text for a preview like "B 7, B 7 → be siete, be siete"
+  function planPreview(times, spanish, order) {
+    const plan = readPlan(times, spanish, order);
+    return plan.map((l) => (l === 'en' ? 'B 7' : 'be siete')).join(' → ');
+  }
+
+  // Reads the number following the plan with a pause between reads, then calls onDone
   let sayToken = 0;
-  function say(n, times, onDone) {
+  function say(n, opts, onDone) {
+    if (typeof opts === 'number') opts = { times: opts };
+    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped' } = opts || {};
     const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
     if (!window.speechSynthesis || !times) return done();
+    pickVoice();
     const token = ++sayToken;
     speechSynthesis.cancel(); // a new call replaces anything still being said
     const L = letterOf(n);
+    const plan = readPlan(times, spanish, order);
     let i = 0;
     const speakOne = () => {
       if (token !== sayToken) return; // a newer number took over
-      const u = new SpeechSynthesisUtterance(`${SPOKEN[L]}... ${n}`);
-      if (voice) u.voice = voice;
+      const lang = plan[i];
+      const u = new SpeechSynthesisUtterance(lang === 'es' ? `${SPOKEN_ES[L]}... ${numEs(n)}` : `${SPOKEN[L]}... ${n}`);
+      if (lang === 'es') { u.lang = (voiceEs && voiceEs.lang) || 'es-MX'; if (voiceEs) u.voice = voiceEs; }
+      else { u.lang = (voiceEn && voiceEn.lang) || 'en-US'; if (voiceEn) u.voice = voiceEn; }
       u.rate = 0.85; u.pitch = 1; u.volume = 1;
       let finished = false;
       const next = () => {
         if (finished || token !== sayToken) return;
         finished = true; clearTimeout(safety);
         i++;
-        if (i < times) setTimeout(speakOne, REPEAT_GAP_MS);
+        if (i < plan.length) setTimeout(speakOne, gapMs);
         else done();
       };
       u.onend = next; u.onerror = next;
-      const safety = setTimeout(next, 6000); // some browsers forget to say they finished
+      const safety = setTimeout(next, 7000); // some browsers forget to say they finished
       speechSynthesis.speak(u);
     };
     speakOne();
@@ -111,5 +143,5 @@ window.Bingo = (() => {
     speechSynthesis.speak(u);
   }
 
-  return { LETTERS, COLORS, PATTERNS, ORDER, info, letterOf, patternCard, board, ball, say, unlockVoice };
+  return { LETTERS, COLORS, PATTERNS, ORDER, info, letterOf, patternCard, board, ball, say, unlockVoice, readPlan, planPreview, hasSpanishVoice };
 })();

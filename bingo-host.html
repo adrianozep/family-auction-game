@@ -61,6 +61,20 @@
   .editor .ec.on { background: var(--pink); border-color: var(--pink); color: #2b0a1c; }
   .editor .ec:hover { filter: brightness(1.2); }
   .patterns .pat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .vlabel { color: var(--muted); font-size: 13px; margin: 14px 0 6px; }
+  .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #17133a; border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 12px; margin-top: 14px; cursor: pointer; }
+  .switchRow .lbl { font-weight: 800; } .switchRow .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .switch { position: relative; width: 52px; height: 28px; flex: none; border-radius: 99px; background: #3d3a5c; transition: background .2s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: white; transition: left .2s; }
+  .switch.on { background: var(--green); } .switch.on::after { left: 27px; }
+  .orders { display: flex; flex-direction: column; gap: 6px; }
+  .orders button { text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .orders button span { font-weight: 500; font-size: 12px; color: var(--muted); }
+  .orders button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
+  .orders button.on span { color: #4a3d10; }
+  .preview { margin-top: 10px; font-size: 12.5px; color: var(--muted); background: #17133a; border-radius: 10px; padding: 8px 10px; line-height: 1.4; }
+  .preview b { color: var(--text); }
   .chips { display: flex; gap: 6px; }
   .chips button { flex: 1; }
   .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
@@ -156,6 +170,25 @@
         <button data-times="3">3×</button>
       </div>
       <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
+
+      <div class="vlabel">Pause between reads</div>
+      <div class="chips" id="gapChips">
+        <button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
+        <button data-gap="2500">2.5s</button><button data-gap="3000">3s</button>
+      </div>
+
+      <div class="switchRow" id="esRow" role="switch" tabindex="0">
+        <div><div class="lbl">🇲🇽 Also say it in Spanish</div><div class="sub" id="esSub">OFF: English only</div></div>
+        <div class="switch" id="esSwitch"></div>
+      </div>
+      <div id="orderBox" class="hidden">
+        <div class="vlabel">How to call it</div>
+        <div class="orders" id="orders">
+          <button data-order="grouped"><b>English first, then Spanish</b><span>B 7, B 7 → be siete, be siete</span></button>
+          <button data-order="alternate"><b>Take turns</b><span>B 7 → be siete → B 7 → be siete</span></button>
+        </div>
+      </div>
+      <div class="preview" id="voicePreview"></div>
     </div>
   </div>
 
@@ -249,7 +282,7 @@
       });
       sk.on('fx', (f) => {
         if (!hostSound) return;
-        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, f.repeat), 450); }
+        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order }), 450); }
         if (f.type === 'bingoWin') SFX.play('bingoWin');
         if (f.type === 'bingoNew') SFX.play('bingoNew');
       });
@@ -290,6 +323,11 @@
     clearTimeout(nameT);
     nameT = setTimeout(() => socket.emit('bingo:custom', { name: $('customName').value }), 300);
   });
+
+  // ---- Voice options ----
+  $('gapChips').addEventListener('click', (e) => { const b = e.target.closest('[data-gap]'); if (b) socket.emit('bingo:voice', { gapMs: Number(b.dataset.gap) }); });
+  $('esRow').onclick = () => bs && socket.emit('bingo:voice', { spanish: !bs.spanish });
+  $('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-order]'); if (b) socket.emit('bingo:voice', { order: b.dataset.order }); });
 
   // ---- Automatic calling ----
   let clockOffset = 0;
@@ -351,6 +389,14 @@
     const cbtn = document.querySelector('.pat[data-pat="custom"] .mini');
     if (cbtn) cbtn.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', cset.has(i)));
     document.querySelectorAll('#repeatChips button').forEach((b) => b.classList.toggle('on', Number(b.dataset.times) === bs.repeat));
+    document.querySelectorAll('#gapChips [data-gap]').forEach((b) => b.classList.toggle('on', Number(b.dataset.gap) === bs.gapMs));
+    $('esSwitch').classList.toggle('on', bs.spanish);
+    $('esSub').textContent = bs.spanish ? 'ON: English and Spanish' : 'OFF: English only';
+    $('orderBox').classList.toggle('hidden', !bs.spanish);
+    document.querySelectorAll('#orders [data-order]').forEach((b) => b.classList.toggle('on', b.dataset.order === bs.order));
+    $('voicePreview').innerHTML = bs.repeat
+      ? `Each number will sound like: <b>${Bingo.planPreview(bs.repeat, bs.spanish, bs.order)}</b>, with a ${bs.gapMs / 1000}s pause between reads.`
+      : 'Voice is off. Numbers show on the TV without being read out.';
     const last = bs.called[bs.called.length - 1];
     $('nowBall').innerHTML = last ? Bingo.ball(last) : `<div class="ball empty"><span class="bN">Ready!</span></div>`;
     $('calledCount').textContent = bs.called.length;
