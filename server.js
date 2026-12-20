@@ -849,6 +849,11 @@ function registerWheel(socket) {
       sp.prize = prize.text;
       sp.kind = prize.kind || null;
       fx('wheelWin', { text: prize.text, who: sp.who, kind: sp.kind });
+      // The TV shows the result card ~1.2 s after landing; after 5 s on screen, go back to the wheel
+      const doneId = sp.id;
+      setTimeout(() => {
+        if (wheel.spin && wheel.spin.id === doneId && wheel.spin.done) { wheel.spin = null; broadcastWheel(); }
+      }, Number(process.env.WHEEL_CARD_MS) || 6200);
       broadcastWheel();
     }, SPIN_MS);
   }));
