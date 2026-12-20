@@ -52,6 +52,15 @@
   .pat.on .mini i { background: rgba(0,0,0,.15); }
   .pat.on .mini i.on { background: #1a1530; }
 
+  .customBox { margin-top: 10px; background: #17133a; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .clabel { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .editor { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .editor .eh { text-align: center; font-weight: 900; font-size: 16px; }
+  .editor .ec { aspect-ratio: 1; border-radius: 8px; background: rgba(255,255,255,.12); border: 1px solid var(--line); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: var(--muted); user-select: none; }
+  .editor .ec.on { background: var(--pink); border-color: var(--pink); color: #2b0a1c; }
+  .editor .ec:hover { filter: brightness(1.2); }
+  .patterns .pat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .chips { display: flex; gap: 6px; }
   .chips button { flex: 1; }
   .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
@@ -64,7 +73,7 @@
     box-shadow: inset -10px -14px 0 rgba(0,0,0,.18), 0 10px 0 rgba(0,0,0,.25); color: #14112b; }
   .ball .bL { font-size: 46px; font-weight: 900; line-height: 1; }
   .ball .bN { font-size: 76px; font-weight: 900; line-height: .95; }
-  .ball.empty { --bc: #3a3370; color: var(--muted); }
+  .ball.empty { color: #f5f3ff; background: radial-gradient(circle at 35% 30%, #6b62b8 0 14%, #2a2459 64%); }
   .ball.empty .bN { font-size: 24px; }
   .ball.sm { width: 46px; height: 46px; margin: 0; box-shadow: inset -3px -4px 0 rgba(0,0,0,.18); flex: none; }
   .ball.sm .bL { font-size: 12px; } .ball.sm .bN { font-size: 18px; }
@@ -119,6 +128,15 @@
     <div class="sect">
       <h3><span>How to win</span></h3>
       <div class="patterns" id="patterns"></div>
+      <div class="customBox hidden" id="customBox">
+        <div class="clabel">✏️ Tap squares to draw your pattern</div>
+        <div class="editor" id="editor"></div>
+        <input id="customName" maxlength="24" placeholder="Name it (optional), e.g. Letter X" autocomplete="off" style="width:100%;margin-top:10px" />
+        <div class="row" style="margin-top:8px">
+          <button id="cAll" class="grow">Fill all</button>
+          <button id="cClear" class="grow">Clear</button>
+        </div>
+      </div>
       <div class="hint">The TV shows an example card so everyone knows what to look for.</div>
     </div>
 
@@ -192,7 +210,7 @@
   // Pattern buttons with tiny example grids
   $('patterns').innerHTML = Bingo.ORDER.map((k) => {
     const on = new Set(Bingo.PATTERNS[k].frames[0]);
-    return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${Bingo.PATTERNS[k].name}</button>`;
+    return `<button class="pat" data-pat="${k}"><div class="mini">${Array.from({ length: 25 }, (_, i) => `<i class="${on.has(i) ? 'on' : ''}"></i>`).join('')}</div>${k === 'custom' ? '✏️ Custom' : Bingo.PATTERNS[k].name}</button>`;
   }).join('');
 
   // ---- Connect (same host key as every game) ----
@@ -228,6 +246,27 @@
   paintSound();
   document.addEventListener('click', () => { SFX.unlock(); }, { once: true });
 
+  // ---- Custom pattern editor ----
+  $('editor').innerHTML = Bingo.LETTERS.map((L) => `<div class="eh" style="color:${Bingo.COLORS[L]}">${L}</div>`).join('') +
+    Array.from({ length: 25 }, (_, i) => `<div class="ec" data-i="${i}">${i === 12 ? 'FREE' : ''}</div>`).join('');
+  let customCells = null;
+  const sendCustom = () => socket.emit('bingo:custom', { cells: [...customCells] });
+  $('editor').addEventListener('click', (e) => {
+    const c = e.target.closest('.ec'); if (!c || !bs) return;
+    customCells = new Set(bs.customCells);
+    const i = Number(c.dataset.i);
+    customCells.has(i) ? customCells.delete(i) : customCells.add(i);
+    c.classList.toggle('on'); // instant feedback
+    sendCustom();
+  });
+  $('cAll').onclick = () => { customCells = new Set(Array.from({ length: 25 }, (_, i) => i)); sendCustom(); };
+  $('cClear').onclick = () => { customCells = new Set(); sendCustom(); };
+  let nameT = null;
+  $('customName').addEventListener('input', () => {
+    clearTimeout(nameT);
+    nameT = setTimeout(() => socket.emit('bingo:custom', { name: $('customName').value }), 300);
+  });
+
   // ---- Controls ----
   $('patterns').addEventListener('click', (e) => { const b = e.target.closest('[data-pat]'); if (b) socket.emit('bingo:pattern', { pattern: b.dataset.pat }); });
   $('repeatChips').addEventListener('click', (e) => { const b = e.target.closest('[data-times]'); if (b) socket.emit('bingo:repeat', { times: Number(b.dataset.times) }); });
@@ -256,6 +295,13 @@
     $('showOnTv').classList.toggle('hidden', bs.activeGame === 'bingo');
     $('roundNo').textContent = bs.round;
     document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b.dataset.pat === bs.pattern));
+    $('customBox').classList.toggle('hidden', bs.pattern !== 'custom');
+    const cset = new Set(bs.customCells);
+    document.querySelectorAll('#editor .ec').forEach((c) => c.classList.toggle('on', cset.has(Number(c.dataset.i))));
+    if (document.activeElement !== $('customName')) $('customName').value = bs.customName || '';
+    // the custom button's little preview follows your drawing
+    const cbtn = document.querySelector('.pat[data-pat="custom"] .mini');
+    if (cbtn) cbtn.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', cset.has(i)));
     document.querySelectorAll('#repeatChips button').forEach((b) => b.classList.toggle('on', Number(b.dataset.times) === bs.repeat));
     const last = bs.called[bs.called.length - 1];
     $('nowBall').innerHTML = last ? Bingo.ball(last) : `<div class="ball empty"><span class="bN">Ready!</span></div>`;

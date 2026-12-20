@@ -148,7 +148,8 @@
   .ball .bL { font-weight: 900; line-height: 1; } .ball .bN { font-weight: 900; line-height: .92; }
   .ball.big { width: min(44vh, 27vw); height: min(44vh, 27vw); }
   .ball.big .bL { font-size: min(10vh, 6vw); } .ball.big .bN { font-size: min(19vh, 11.5vw); }
-  .ball.big.empty { --bc: #3a3370; color: var(--muted); } .ball.big.empty .bN { font-size: 4vh; text-align: center; }
+  .ball.big.empty { color: #f5f3ff; background: radial-gradient(circle at 35% 30%, #6b62b8 0 14%, #2a2459 64%); }
+  .ball.big.empty .bN { font-size: 4.4vh; text-align: center; }
   .ball.sm { width: 7.5vh; height: 7.5vh; box-shadow: inset -.4vh -.6vh 0 rgba(0,0,0,.18); }
   .ball.sm .bL { font-size: 1.8vh; } .ball.sm .bN { font-size: 3vh; }
   .ball.pop { animation: ballPop .7s cubic-bezier(.2,1.6,.4,1); }
@@ -634,12 +635,14 @@
         </div>`;
     }
     // pattern example card
-    if (patKey !== bs.pattern) {
+    const pkey = bs.pattern + '|' + (bs.pattern === 'custom' ? bs.customCells.join(',') + '|' + bs.customName : '');
+    if (patKey !== pkey) {
       if (stopPattern) stopPattern();
-      patKey = bs.pattern;
-      stopPattern = Bingo.patternCard($('patCard'), bs.pattern);
-      $('patName').textContent = Bingo.PATTERNS[bs.pattern].name;
-      $('patHow').textContent = Bingo.PATTERNS[bs.pattern].how;
+      patKey = pkey;
+      stopPattern = Bingo.patternCard($('patCard'), bs.pattern, { cells: bs.customCells, name: bs.customName });
+      const pi = Bingo.info(bs.pattern, bs.customCells, bs.customName);
+      $('patName').textContent = pi.name;
+      $('patHow').textContent = pi.how;
     }
     $('roundTxt').textContent = `Round ${bs.round}`;
     const last = bs.called[bs.called.length - 1];
@@ -657,7 +660,7 @@
       if (w.dataset.at !== String(bs.winner.at)) {
         w.dataset.at = String(bs.winner.at);
         w.innerHTML = `<div class="t1">BINGO!</div>${bs.winner.who ? `<div class="t2">🎉 ${esc(bs.winner.who)} 🎉</div>` : ''}
-          <div class="t3">${Bingo.PATTERNS[bs.pattern].name} · Round ${bs.round}</div>`;
+          <div class="t3">${esc(Bingo.info(bs.pattern, bs.customCells, bs.customName).name)} · Round ${bs.round}</div>`;
       }
       w.classList.remove('hidden');
     } else w.classList.add('hidden');

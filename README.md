@@ -113,7 +113,7 @@ Each host screen also has a **📺 Show this game on the TV** button if you want
 Players use their own bingo cards; you call the numbers from **🅱️ Bingo host controls**.
 - **🆕 New game** starts Bingo back at round 1.
 - **🔄 Start a new round:** puts all 75 numbers back (B 1–15, I 16–30, N 31–45, G 46–60, O 61–75) and shuffles them.
-- **How to win:** pick **5 in a Row**, **4 Corners**, **Full Card** or **Letter H**. The TV shows an example card so everyone knows what to look for.
+- **How to win:** pick **5 in a Row**, **4 Corners**, **Full Card**, **Letter H**, or **✏️ Custom**: tap squares on the little card to draw any pattern you want, and name it if you like (for example "Letter T"). The TV shows an example card so everyone knows what to look for.
 - **📣 Call next number** (or press the space bar): picks a random number that hasn't been called. The TV shows it big, lights it up on the 75-number board, and says it out loud ("B… 7").
 - **Say each number: Off / 1× / 2× / 3×:** how many times the TV says each number. Off means silent.
 - **🔁 Say it again** repeats the last number. **↩ Undo last call** takes back a number called by mistake.

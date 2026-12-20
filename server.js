@@ -253,7 +253,7 @@ function setActiveGame(g) {
 }
 
 // ---------------- Bingo state ----------------
-const BINGO_PATTERNS = ['line', 'corners', 'full', 'h'];
+const BINGO_PATTERNS = ['line', 'corners', 'full', 'h', 'custom'];
 const bingoLetter = (n) => (n <= 15 ? 'B' : n <= 30 ? 'I' : n <= 45 ? 'N' : n <= 60 ? 'G' : 'O');
 function shuffledBag() {
   const a = Array.from({ length: 75 }, (_, i) => i + 1);
@@ -264,6 +264,8 @@ const bingo = {
   round: 1,
   pattern: 'line',
   repeat: 2, // how many times the TV says each number: 0 (off) to 3
+  customCells: [0, 6, 12, 18, 24, 4, 8, 16, 20], // host-drawn pattern (squares 0-24, 12 = FREE)
+  customName: '',
   bag: shuffledBag(),
   called: [], // numbers in the order they were called
   winner: null, // { who, at }
@@ -274,6 +276,8 @@ function broadcastBingo() {
     round: bingo.round,
     pattern: bingo.pattern,
     repeat: bingo.repeat,
+    customCells: bingo.customCells,
+    customName: bingo.customName,
     called: bingo.called,
     left: bingo.bag.length,
     winner: bingo.winner,
@@ -309,6 +313,14 @@ function registerBingo(socket) {
     if (!BINGO_PATTERNS.includes(pattern)) return;
     bingo.pattern = pattern;
     fx('bingoPattern', { pattern });
+  }));
+  // Host draws their own winning pattern
+  socket.on('bingo:custom', act(({ cells, name }) => {
+    if (Array.isArray(cells)) {
+      bingo.customCells = [...new Set(cells.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 24))].sort((a, b) => a - b);
+    }
+    if (typeof name === 'string') bingo.customName = Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 24).join('');
+    bingo.pattern = 'custom';
   }));
   socket.on('bingo:repeat', act(({ times }) => {
     const t = Math.round(Number(times));

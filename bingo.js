@@ -17,12 +17,19 @@ window.Bingo = (() => {
     corners: { name: '4 Corners', how: 'Mark all four corners', frames: [[0, 4, 20, 24]] },
     full: { name: 'Full Card', how: 'Mark every square (blackout)', frames: [Array.from({ length: 25 }, (_, i) => i)] },
     h: { name: 'Letter H', how: 'Both outside columns plus the middle row', frames: [[...col(0), ...col(4), ...row(2)]] },
+    custom: { name: 'Custom', how: 'Mark the squares shown', frames: [[]] },
   };
-  const ORDER = ['line', 'corners', 'full', 'h'];
+  const ORDER = ['line', 'corners', 'full', 'h', 'custom'];
+  // Name / description / squares for a pattern, including the host's custom one
+  function info(key, customCells, customName) {
+    if (key !== 'custom') return PATTERNS[key] || PATTERNS.line;
+    const n = (customCells || []).length;
+    return { name: customName || 'Custom Pattern', how: n ? `Mark all ${n} highlighted squares` : 'The host is drawing the pattern…', frames: [customCells || []] };
+  }
 
   // Build a 5x5 example card into `el`. Returns a function to stop the animation.
-  function patternCard(el, key, { animate = true } = {}) {
-    const p = PATTERNS[key] || PATTERNS.line;
+  function patternCard(el, key, { animate = true, cells = null, name = '' } = {}) {
+    const p = info(key, cells, name);
     el.innerHTML =
       LETTERS.map((L) => `<div class="bh" style="color:${COLORS[L]}">${L}</div>`).join('') +
       Array.from({ length: 25 }, (_, i) => `<div class="bc${i === 12 ? ' free' : ''}" data-i="${i}">${i === 12 ? 'FREE' : ''}</div>`).join('');
@@ -91,5 +98,5 @@ window.Bingo = (() => {
     speechSynthesis.speak(u);
   }
 
-  return { LETTERS, COLORS, PATTERNS, ORDER, letterOf, patternCard, board, ball, say, unlockVoice };
+  return { LETTERS, COLORS, PATTERNS, ORDER, info, letterOf, patternCard, board, ball, say, unlockVoice };
 })();
