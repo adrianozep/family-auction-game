@@ -93,5 +93,21 @@
 
     <div class="foot"><b>Playing?</b> Scan the QR code on the TV with your phone camera. Auction Night and Random Picker each have their own code.</div>
   </div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  // On the host's device (host key remembered), opening Home puts the TV on the Family Game Night screen.
+  (function () {
+    let key = null;
+    try { key = localStorage.getItem('auctionHostKey'); } catch (e) {}
+    if (!key || typeof io === 'undefined') return;
+    const sk = io({ auth: { role: 'host', key, create: false } });
+    let ok = false;
+    sk.on('hostDenied', () => sk.disconnect());
+    sk.on('hostState', () => { if (!ok) { ok = true; sk.emit('host:showGame', { game: 'home' }); } });
+    const claim = () => { if (ok && document.visibilityState === 'visible') sk.emit('host:showGame', { game: 'home' }); };
+    document.addEventListener('visibilitychange', claim);
+    window.addEventListener('focus', claim);
+  })();
+</script>
 </body>
 </html>

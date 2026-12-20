@@ -236,6 +236,11 @@
       });
     },
   });
+
+  // The TV shows whichever host screen you're looking at
+  const claimTv = () => { if (document.visibilityState === 'visible' && socket && bs) socket.emit('bingo:showOnTv'); };
+  document.addEventListener('visibilitychange', claimTv);
+  window.addEventListener('focus', claimTv);
   $('logoutBtn').onclick = () => confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)') && HostAuth.logout();
 
   // Host-screen voice is off by default (the TV does the talking)

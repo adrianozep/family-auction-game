@@ -46,7 +46,7 @@
   .status.ended { background: var(--red); color: #2b0a12; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-  main { display: grid; grid-template-columns: 300px 1fr 360px; gap: 16px; padding: 16px; align-items: start; }
+  main { display: grid; grid-template-columns: 300px 1fr 440px; gap: 16px; padding: 16px; align-items: start; }
   @media (max-width: 1150px) { main { grid-template-columns: 1fr 1fr; } .auction { grid-column: 1 / -1; order: -1; } }
   @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
 
@@ -83,7 +83,7 @@
   .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pmoney { font-weight: 800; color: var(--green); min-width: 70px; text-align: right; }
   .pact { display: flex; gap: 4px; }
-  .pact button { padding: 6px 9px; font-size: 13px; }
+  .pact button { padding: 6px 8px; font-size: 13px; }
   .leader { background: rgba(255,201,60,.12); border-radius: 8px; }
   .hist div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .timerBig { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 6px 0; }
@@ -100,6 +100,7 @@
   .moneyRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .moneyRow button { white-space: nowrap; padding: 10px 6px; font-size: 15px; }
   .pcount { color: var(--muted); font-size: 13px; }
+  .mtag { font-size: 10px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 6px; margin-left: 4px; }
   .pcount b { color: var(--text); font-size: 16px; }
   .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
     background: #17133a; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0 4px; cursor: pointer; }
@@ -266,6 +267,11 @@
       <div class="row" style="margin-bottom:8px;justify-content:space-between">
         <span class="pcount">Game code: <b id="gameCode">—</b></span>
       </div>
+      <div class="row" style="margin-bottom:4px">
+        <input id="addPlayerName" class="grow" maxlength="60" placeholder="Add a player by name" autocomplete="off" />
+        <button class="gold" id="addPlayerBtn">+ Add</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:2px 0 10px">For people without a phone. Use their <b>🔨 Bid</b> button to bid for them. Paste a list, one name per line, to add many.</div>
       <div class="row">
         <input id="search" placeholder="Search…" class="grow" />
         <input id="indAmt" type="number" inputmode="numeric" value="10" style="width:90px" title="Amount used by the + / − / = buttons" />
@@ -494,12 +500,25 @@
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const id = b.dataset.id, act = b.dataset.act, amt = num('indAmt');
     if (act === 'kick') { if (confirm(`Remove ${b.dataset.name}?`)) send('host:kick', { id }); return; }
+    if (act === 'bid') { send('host:bidFor', { id }); return; }
     if (amt === null || amt < 0) return toast('Enter an amount in the box at top');
     if (act === 'add') send('host:adjust', { id, amount: amt });
     if (act === 'sub') send('host:adjust', { id, amount: -amt });
     if (act === 'set') send('host:setMoney', { id, amount: amt });
   });
+
+  // The TV shows whichever host screen you're looking at
+  const claimTv = () => { if (document.visibilityState === 'visible' && socket && state) send('host:showGame', { game: 'auction' }); };
+  document.addEventListener('visibilitychange', claimTv);
+  window.addEventListener('focus', claimTv);
   $('search').oninput = () => renderPlayers();
+  const addPlayers = (names) => { names = names.map((n) => n.trim()).filter(Boolean); if (names.length) send('host:addPlayers', { names }); };
+  $('addPlayerBtn').onclick = () => { addPlayers([$('addPlayerName').value]); $('addPlayerName').value = ''; $('addPlayerName').focus(); };
+  $('addPlayerName').onkeydown = (e) => { if (e.key === 'Enter') $('addPlayerBtn').click(); };
+  $('addPlayerName').addEventListener('paste', (e) => {
+    const t = (e.clipboardData || window.clipboardData).getData('text');
+    if (t && /\r|\n/.test(t)) { e.preventDefault(); addPlayers(t.split(/\r?\n/)); }
+  });
   $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
   $('logoutBtn').onclick = () => {
     if (!confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)')) return;
@@ -559,16 +578,18 @@
     const q = $('search').value.trim().toLowerCase();
     const leaderId = state.round && state.round.leader && state.round.state !== 'sold' ? state.round.leader.id : null;
     const list = state.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => b.money - a.money || a.name.localeCompare(b.name));
+    const bidOpen = state.status === 'running' && state.round && state.round.state === 'open';
     $('plist').innerHTML = list.length ? list.map((p) => `
       <div class="p ${p.id === leaderId ? 'leader' : ''}">
         <div class="dot ${p.connected ? '' : 'off'}" title="${p.connected ? 'Online' : 'Offline'}"></div>
-        <div class="pname">${esc(p.name)}</div>
+        <div class="pname">${esc(p.name)}${p.manual ? ' <span title="No phone: use 🔨 Bid to bid for them">📵</span>' : ''}</div>
         <div class="pmoney">${fmt(p.money)}</div>
         <div class="pact">
           <button class="green" data-act="add" data-id="${p.id}">+</button>
           <button class="red" data-act="sub" data-id="${p.id}">−</button>
           <button data-act="set" data-id="${p.id}">=</button>
-          <button data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}">✕</button>
+          ${p.manual ? `<button class="gold" data-act="bid" data-id="${p.id}" title="Bid the current price for ${esc(p.name)}" ${bidOpen ? '' : 'disabled'}>🔨 Bid</button>` : ''}
+          <button data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}" title="Remove">✕</button>
         </div>
       </div>`).join('') : '<div style="color:var(--muted);padding:10px 0">No players yet — have everyone scan the QR code.</div>';
   }

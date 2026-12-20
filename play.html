@@ -230,6 +230,10 @@
     const st = $('stage');
     const r = state.round;
 
+    if (state.activeGame === 'home') {
+      st.innerHTML = `<div class="msg">🎉 Family Game Night</div><div class="muted pulse">The host is picking the next game. Watch the TV!</div>`;
+      return;
+    }
     if (state.activeGame === 'picker') {
       st.innerHTML = `<div class="msg">🎲 Random Picker is on the TV</div><div class="muted">It's a separate game: scan its QR code on the TV to join. The auction will be back here when the host switches back.</div>`;
       return;

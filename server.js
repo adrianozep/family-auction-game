@@ -98,7 +98,7 @@ let game = { status: 'lobby' }; // lobby | running | ended
 // Host switch: may the player who is winning bid again after a raise? (off by default)
 let leaderCanRebid = false;
 // Which game the TV shows: 'auction' or 'wheel'. Opening a game's host controls switches it.
-let activeGame = 'auction';
+let activeGame = 'home'; // the TV starts on the Family Game Night welcome screen
 
 // ---------------- Spin the Wheel state ----------------
 const WHEEL_MAX_ITEMS = 30;
@@ -239,7 +239,7 @@ function registerPicker(socket) {
 }
 
 // Switch what the TV shows and tell every screen
-const GAMES = ['auction', 'wheel', 'bingo', 'picker'];
+const GAMES = ['home', 'auction', 'wheel', 'bingo', 'picker'];
 function setActiveGame(g) {
   if (!GAMES.includes(g)) return;
   if (activeGame !== g) {
@@ -443,6 +443,22 @@ function onTimeUp() {
   broadcast();
 }
 
+// The bidding rules, used by phones and by the host bidding for someone without a phone
+function tryBid(p, amount) {
+  if (game.status !== 'running' || !round) return { ok: false, error: 'No auction right now' };
+  if (round.state !== 'open') {
+    return { ok: false, error: round.state === 'locked' ? `Too late — ${round.leader.name} locked it in` : 'Bidding is closed' };
+  }
+  if (isFrozen()) return { ok: false, error: 'Final 5 seconds — bidding is closed' };
+  if (toInt(amount) !== round.current) return { ok: false, error: 'The price just changed — check the new amount' };
+  if (round.leader && round.leader.id === p.id && !leaderCanRebid) return { ok: false, error: `${p.name} is already winning` };
+  if (p.money < round.current) return { ok: false, error: `${p.name} doesn't have enough money` };
+  round.leader = { id: p.id, name: p.name, amount: round.current };
+  round.state = 'locked';
+  fx('lock', { name: p.name, amount: round.current });
+  return { ok: true };
+}
+
 function sell(auto = false) {
   if (!isLive() || !round.leader) return false;
   saveUndo();
@@ -481,6 +497,7 @@ function playerList() {
     money: p.money,
     wins: p.wins || 0,
     connected: p.connected,
+    manual: !!p.manual,
     joinedAt: p.joinedAt,
   }));
 }
@@ -735,6 +752,26 @@ io.on('connection', (socket) => {
       if (!p || a === null || a < 0) return;
       p.money = a;
     });
+    // Add players by name (for people without a phone). The host bids for them.
+    on('host:addPlayers', ({ names }) => {
+      const list = (Array.isArray(names) ? names : [names]).map((n) => cleanName(n)).filter(Boolean);
+      const taken = [];
+      for (const n of list) {
+        if (players.size >= MAX_PLAYERS) { hostToast(socket, 'The game is full (100 players)'); break; }
+        if (nameTaken(n)) { taken.push(n); continue; }
+        const t = 'manual-' + crypto.randomBytes(12).toString('hex');
+        const p = { token: t, id: crypto.randomBytes(6).toString('hex'), name: n, money: 0, wins: 0, socketId: null, connected: true, manual: true, joinedAt: Date.now() };
+        players.set(t, p); byPublicId.set(p.id, p);
+        fx('join', { name: n });
+      }
+      if (taken.length) hostToast(socket, `Already playing: ${taken.join(', ')}`);
+    });
+    on('host:bidFor', ({ id }) => {
+      const p = byPublicId.get(id);
+      if (!p || !round) return;
+      const res = tryBid(p, round.current);
+      if (!res.ok) hostToast(socket, res.error);
+    });
     on('host:kick', ({ id }) => {
       const p = byPublicId.get(id);
       if (!p) return;
@@ -906,20 +943,9 @@ io.on('connection', (socket) => {
     // Node runs this handler to completion before any other bid is handled,
     // so exactly one player can win the lock at each price.
     if (!me || !players.has(me.token)) return ack({ ok: false, error: 'Not in the game' });
-    if (game.status !== 'running' || !round) return ack({ ok: false, error: 'No auction right now' });
-    if (round.state !== 'open') {
-      return ack({ ok: false, error: round.state === 'locked' ? `Too late — ${round.leader.name} locked it in` : 'Bidding is closed' });
-    }
-    if (isFrozen()) return ack({ ok: false, error: 'Final 5 seconds — bidding is closed' });
-    if (toInt(amount) !== round.current) return ack({ ok: false, error: 'The price just changed — check the new amount' });
-    if (round.leader && round.leader.id === me.id && !leaderCanRebid) return ack({ ok: false, error: "You're already winning" });
-    if (me.money < round.current) return ack({ ok: false, error: 'Not enough money' });
-
-    round.leader = { id: me.id, name: me.name, amount: round.current };
-    round.state = 'locked';
-    ack({ ok: true });
-    fx('lock', { name: me.name, amount: round.current });
-    broadcast();
+    const res = tryBid(me, amount);
+    ack(res);
+    if (res.ok) broadcast();
   });
 
   socket.on('leave', () => {

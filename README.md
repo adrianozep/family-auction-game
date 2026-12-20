@@ -96,7 +96,9 @@ Open your link and you'll see **Family Game Night** with:
 - **🅱️ Bingo host controls:** opening it puts Bingo on the TV.
 - **🎲 Random Picker host controls:** opening it puts the picker on the TV.
 
-**One host key for all three games.** Log in once on a device and all three host screens open without asking again. Each host screen has a **🔒 Log out** button. **Logging out closes the game room:** everyone is removed, the games reset, and the TV gets a new QR code for the next room (wheel prizes are kept). It also locks the host controls on that device.
+**The TV follows you.** Whichever host screen you're on (or switch to) is what the TV shows. Going to **🏠 Home** puts a Family Game Night welcome screen on the TV (only from the host's device). The TV also starts on that screen.
+
+**One host key for every game.** Log in once on a device and all three host screens open without asking again. Each host screen has a **🔒 Log out** button. **Logging out closes the game room:** everyone is removed, the games reset, and the TV gets a new QR code for the next room (wheel prizes are kept). It also locks the host controls on that device.
 
 Each host screen also has a **📺 Show this game on the TV** button if you want to switch back.
 
@@ -125,7 +127,7 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 A separate game with its **own QR code and its own list of people** (not shared with Auction Night).
 - Everyone scans the Random Picker QR code on the TV and types a nickname (10 characters plus up to 2 emoji).
 - Choose how many to pick: **1, 2, 3, 4, 5** or type any number. Then press **🎲 PICK!** (or the space bar).
-- The TV flashes through the names, then reveals who was picked with confetti. Picked phones say "🎉 You were picked!"; everyone else sees "Not this time".
+- The TV flashes through the names (as many boxes light up as people you're picking), then reveals who was picked with confetti. Picked phones say "🎉 You were picked!"; everyone else sees "Not this time".
 - **Don't pick the same person twice:** switch it on to skip people already picked. **Clear picks** starts over.
 - **Add people yourself** with the "Add a person by name" box (for anyone without a phone; paste a list to add many). They can always be picked.
 - **✕ Remove** takes anyone off the list.
@@ -154,6 +156,7 @@ A separate game with its **own QR code and its own list of people** (not shared 
 
 ## Rules built in
 - Up to 100 players. Nicknames can have up to 10 characters (letters, numbers, spaces; accents like é and ñ are fine) PLUS up to 2 emoji, and must be unique.
+- **Add players by name** on the host screen for people without a phone (📵). Use the **🔨 Bid** button next to their name to bid the current price for them. **✕** removes anyone.
 - Players can't bid more money than they have.
 - During a round, each phone shows live what that player would have left if they win ("💰 Win at $40 → $60 left · Only paid if you win"). When someone else locks the bid, the other phones show "💰 You still have $100".
 - No bids are accepted in the final 5 seconds of a timed round.
