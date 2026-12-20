@@ -193,4 +193,4 @@ On a laptop or desktop, the Bingo and Spin the Wheel host screens stretch to fil
 In Bingo, if you press 🎉 BINGO! while a number is being read, both ↩ Oops and ▶ Continue automatic read that same number again before carrying on.
 
 ### Not enough money
-A player can only bid what they have. If the current bid is more than their money, the BID button turns grey ("Funds too low") with the message "Your funds are too low to bid $X", and the server refuses the bid even if someone tries to force it. Players who can bid see one short line under the button: "→ $X left if you win". Their money is always shown at the top of the phone.
+A player can only bid what they have. If the current bid is more than their money, the BID button turns grey and says "Not enough 💰", and the server refuses the bid even if someone tries to force it. Players who can bid see one short line under the button: "→ $X left if you win". Their money is always shown at the top of the phone.

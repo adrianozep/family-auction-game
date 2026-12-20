@@ -68,9 +68,6 @@
   .proj { width: 100%; max-width: 420px; padding: 4px 14px 0; color: var(--muted); font-size: 18px; font-weight: 700; }
   .proj b { color: var(--green); }
   .proj .note { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; margin-top: 2px; }
-  .lowFunds { width: 100%; max-width: 420px; padding: 12px 14px; border-radius: 14px; background: rgba(255,92,122,.14);
-    border: 2px solid rgba(255,92,122,.5); color: #ff9db0; font-weight: 800; font-size: 17px; }
-  .lowFunds span { color: var(--muted); font-weight: 600; font-size: 14px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000c; padding: 12px 18px;
     border-radius: 12px; font-weight: 700; max-width: 90%; text-align: center; transition: opacity .3s; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); color: white; text-align: center;
@@ -292,13 +289,12 @@
     } else if (iLead && !state.leaderCanRebid) {
       lower = `<div class="banner win">You're winning at ${fmt(r.leader.amount)} ✋<br><span class="muted">Someone has to beat ${fmt(r.current)}</span></div>`;
     } else if (iLead && me.money < r.current) {
-      lower = `<div class="banner win">You're winning at ${fmt(r.leader.amount)} ✋<br><span class="muted">Your funds are too low to bid ${fmt(r.current)}</span></div>`;
+      lower = `<div class="banner win">You're winning at ${fmt(r.leader.amount)} ✋<br><span class="muted">Not enough 💰 to bid ${fmt(r.current)}</span></div>`;
     } else if (iLead) {
       lower = `<button class="bid" id="bidBtn">BID AGAIN ${fmt(r.current)}</button>
         <div class="muted">You're winning at ${fmt(r.leader.amount)}. Tap only to lock in the new price.</div>`;
     } else if (me.money < r.current) {
-      lower = `<button class="bid" disabled>Funds too low</button>
-        <div class="lowFunds">🚫 Your funds are too low to bid ${fmt(r.current)}<br><span>You have ${fmt(me.money)}</span></div>`;
+      lower = `<button class="bid" disabled>Not enough 💰</button>`;
     } else {
       lower = `<button class="bid" id="bidBtn">BID ${fmt(r.current)}</button>
         ${r.leader ? `<div class="muted">${esc(r.leader.name)} is holding at ${fmt(r.leader.amount)}</div>` : ''}`;
