@@ -627,7 +627,7 @@
     const resting = new Set(pk.restingIds || []);
     wall.innerHTML = list.map((p) => {
       const rest = resting.has(p.id) && !picked.has(p.id);
-      return `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${rest ? 'resting' : ''} ${p.connected ? '' : 'off'}">
+      return `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${rest ? 'resting' : ''}">
       <div class="n">${rest ? '💤 ' : ''}${esc(p.name)}</div></div>`;
     }).join('');
   }

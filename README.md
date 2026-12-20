@@ -125,17 +125,16 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 
 ## 🎲 Random Picker
 A separate game with its **own QR code and its own list of people** (not shared with Auction Night).
-- Everyone scans the Random Picker QR code on the TV and types a nickname (10 characters plus up to 2 emoji).
+- Everyone scans the Random Picker QR code on the TV and types a nickname (10 characters plus up to 2 emoji). After that their phone just says "You're in!" and they can close it. They stay in the game until you pause or remove them.
 - Choose how many to pick: **1, 2, 3, 4, 5** or type any number. Then press **🎲 PICK!** (or the space bar).
-- The TV flashes through the names (as many boxes light up as people you're picking), then reveals who was picked with confetti. Picked phones say "🎉 You were picked!"; everyone else sees "Not this time".
+- The TV flashes through the names (as many boxes light up as people you're picking), then reveals who was picked with confetti.
 - **Who can be picked again?** Choose one:
   - **🎲 Anyone, every time:** totally random.
-  - **💤 Not twice in a row:** whoever was just picked sits out the next pick, then they're back in. The TV dims them with 💤 and their phone says they're sitting out.
+  - **💤 Not twice in a row:** whoever was just picked sits out the next pick, then they're back in. The TV dims them with 💤.
   - **✅ Never twice:** skips everyone already picked until you press **Clear picks**.
 - **Add people yourself** with the "Add a person by name" box (for anyone without a phone; paste a list to add many). They can always be picked.
 - **⏸ Pause / ▶ Unpause:** take someone out of the game for now without logging them out. Paused people leave the TV and can't be picked; their phone says they're taking a break. **Pause all / Unpause all** swap groups quickly.
 - **✕** removes someone completely.
-- Only people who are online (green dot) can be picked.
 
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.

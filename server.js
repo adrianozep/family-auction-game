@@ -225,12 +225,13 @@ function registerPicker(socket) {
   }));
   socket.on('picker:pick', act(() => {
     if (picker.spin && !picker.spin.done) return;
-    const online = [...pickerPlayers.values()].filter((p) => p.connected && !p.paused);
+    // Once someone's name is in, they're playing (they can close their phone). Only paused people sit out.
+    const online = [...pickerPlayers.values()].filter((p) => !p.paused);
     let pool = online;
     if (picker.rule === 'never') pool = online.filter((p) => !picker.pickedIds.has(p.id));
     if (picker.rule === 'rest') pool = online.filter((p) => !picker.lastIds.has(p.id)); // last pick sits out
     if (!online.length) {
-      return hostToast(socket, pickerPlayers.size ? 'Everyone is paused or offline. Unpause someone to pick.' : 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
+      return hostToast(socket, pickerPlayers.size ? 'Everyone is paused. Unpause someone to pick.' : 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
     }
     if (!pool.length) {
       return hostToast(socket, picker.rule === 'rest'
