@@ -136,7 +136,7 @@ function closeRoom() {
   }
   pickerPlayers.clear(); pickerById.clear();
   pickerCode = genCode();
-  picker.spin = null; picker.history = []; picker.pickedIds = new Set();
+  picker.spin = null; picker.history = []; picker.pickedIds = new Set(); picker.lastIds = new Set();
   clearTimeout(pickerTimer);
   bingo.round = 1; bingo.bag = shuffledBag(); bingo.called = []; bingo.winner = null; bingo.callId += 1;
   broadcast(); broadcastBingo(); broadcastWheel(); broadcastPicker();
@@ -150,7 +150,11 @@ const pickerPlayers = new Map(); // secret token -> { token, id, name, socketId,
 const pickerById = new Map();
 const picker = {
   count: 1,
-  noRepeat: false, // skip people who were already picked
+  noRepeat: false, // (kept in sync with rule === 'never')
+  // Who can be picked again: 'any' = anyone every time, 'rest' = not twice in a row
+  // (whoever was just picked sits out the next pick), 'never' = nobody twice until Clear picks
+  rule: 'any',
+  lastIds: new Set(), // picked in the most recent pick
   spin: null, // { id, pool: [{id,name}], picked: [{id,name}], startedAt, duration, done }
   history: [], // [[names]]
   pickedIds: new Set(),
@@ -161,6 +165,8 @@ function broadcastPicker() {
   io.to(['tv', 'host', 'pickplayers']).emit('pickerState', {
     count: picker.count,
     noRepeat: picker.noRepeat,
+    rule: picker.rule,
+    restingIds: picker.rule === 'rest' ? [...picker.lastIds] : [],
     spin: picker.spin,
     history: picker.history.slice(-12),
     pickedIds: [...picker.pickedIds],
@@ -193,26 +199,39 @@ function registerPicker(socket) {
     const p = pickerById.get(id);
     if (!p) return;
     if (p.socketId) io.to(p.socketId).emit('pick:kicked', 'You were removed by the host.');
-    pickerPlayers.delete(p.token); pickerById.delete(p.id); picker.pickedIds.delete(p.id);
+    pickerPlayers.delete(p.token); pickerById.delete(p.id); picker.pickedIds.delete(p.id); picker.lastIds.delete(p.id);
   }));
   socket.on('picker:count', act(({ n }) => {
     const v = Math.round(Number(n));
     if (v >= 1 && v <= MAX_PLAYERS) picker.count = v;
   }));
-  socket.on('picker:noRepeat', act(({ on }) => { picker.noRepeat = !!on; }));
+  socket.on('picker:noRepeat', act(({ on }) => { picker.rule = on ? 'never' : 'any'; picker.noRepeat = !!on; }));
+  socket.on('picker:rule', act(({ rule }) => {
+    if (!['any', 'rest', 'never'].includes(rule)) return;
+    picker.rule = rule;
+    picker.noRepeat = rule === 'never';
+  }));
   socket.on('picker:clear', act(() => {
     if (picker.spin && !picker.spin.done) return;
-    picker.history = []; picker.pickedIds = new Set(); picker.spin = null;
+    picker.history = []; picker.pickedIds = new Set(); picker.lastIds = new Set(); picker.spin = null;
   }));
   socket.on('picker:pick', act(() => {
     if (picker.spin && !picker.spin.done) return;
     const online = [...pickerPlayers.values()].filter((p) => p.connected);
     let pool = online;
-    if (picker.noRepeat) pool = online.filter((p) => !picker.pickedIds.has(p.id));
+    if (picker.rule === 'never') pool = online.filter((p) => !picker.pickedIds.has(p.id));
+    if (picker.rule === 'rest') pool = online.filter((p) => !picker.lastIds.has(p.id)); // last pick sits out
     if (!online.length) return hostToast(socket, 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
-    if (!pool.length) return hostToast(socket, 'Everyone has been picked! Press "Clear picks" to start over.');
+    if (!pool.length) {
+      return hostToast(socket, picker.rule === 'rest'
+        ? 'Everyone in the room was just picked, so nobody can be picked this time. Switch to "Anyone, every time" or add more people.'
+        : 'Everyone has been picked! Press "Clear picks" to start over.');
+    }
     const n = Math.min(picker.count, pool.length);
-    if (n < picker.count) hostToast(socket, `Only ${pool.length} ${pool.length === 1 ? 'person' : 'people'} left to pick, so picking ${n}.`);
+    if (n < picker.count) {
+      const why = picker.rule === 'rest' ? ` (${online.length - pool.length} sitting out)` : '';
+      hostToast(socket, `Only ${pool.length} ${pool.length === 1 ? 'person' : 'people'} can be picked${why}, so picking ${n}.`);
+    }
     const shuffled = pool.slice();
     for (let i = shuffled.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
     const picked = shuffled.slice(0, n).map((p) => ({ id: p.id, name: p.name }));
@@ -231,6 +250,7 @@ function registerPicker(socket) {
       if (!picker.spin) return;
       picker.spin.done = true;
       for (const p of picker.spin.picked) picker.pickedIds.add(p.id);
+      picker.lastIds = new Set(picker.spin.picked.map((p) => p.id)); // they sit out the next pick (if that rule is on)
       picker.history.push(picker.spin.picked.map((p) => p.name));
       fx('pickerDone', { names: picker.spin.picked.map((p) => p.name) });
       broadcastPicker();

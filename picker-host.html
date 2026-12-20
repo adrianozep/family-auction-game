@@ -46,6 +46,14 @@
   .switch { position: relative; width: 56px; height: 30px; flex: none; border-radius: 99px; background: #3d3a5c; transition: background .2s; }
   .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
   .switch.on { background: var(--green); } .switch.on::after { left: 29px; }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 640px) { .rules { grid-template-columns: 1fr; } }
+  .rules button { text-align: left; padding: 12px; }
+  .rules .rt { font-weight: 900; font-size: 15px; }
+  .rules .rd { font-weight: 500; font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .rules button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
+  .rules button.on .rd { color: #4a3d10; }
+  .rest { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
   .result { margin-top: 18px; padding: 16px; border-radius: 14px; background: rgba(57,208,181,.12); border: 2px solid var(--teal); text-align: center; }
   .result .lbl { color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
   .names { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
@@ -84,10 +92,11 @@
         <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button>
         <input id="customN" type="number" inputmode="numeric" min="1" max="100" placeholder="Other #" style="width:110px;font-size:18px" />
       </div>
-      <div class="switchRow" id="repeatRow">
-        <div><div class="lbl">Don't pick the same person twice</div>
-          <div class="sub" id="repeatSub">OFF: anyone can be picked every time</div></div>
-        <div class="switch" id="repeatSwitch"></div>
+      <h3 style="margin-top:20px"><span>Who can be picked again?</span></h3>
+      <div class="rules" id="rules">
+        <button data-rule="any"><div class="rt">🎲 Anyone, every time</div><div class="rd">Totally random. Someone could be picked again right away.</div></button>
+        <button data-rule="rest"><div class="rt">💤 Not twice in a row</div><div class="rd">Whoever was just picked sits out the next pick, then they're back in.</div></button>
+        <button data-rule="never"><div class="rt">✅ Never twice</div><div class="rd">Skips everyone already picked until you press Clear picks.</div></button>
       </div>
       <button class="teal pickBtn" id="pickBtn">🎲 PICK!</button>
       <div class="hint" id="poolHint"></div>
@@ -150,7 +159,7 @@
 
   $('countChips').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { $('customN').value = ''; socket.emit('picker:count', { n: Number(b.dataset.n) }); } });
   $('customN').addEventListener('change', () => { const n = Math.round(Number($('customN').value)); if (n >= 1) socket.emit('picker:count', { n }); });
-  $('repeatRow').onclick = () => st && socket.emit('picker:noRepeat', { on: !st.noRepeat });
+  $('rules').addEventListener('click', (e) => { const b = e.target.closest('[data-rule]'); if (b) socket.emit('picker:rule', { rule: b.dataset.rule }); });
   $('pickBtn').onclick = () => {
     const n = Math.round(Number($('customN').value));
     if ($('customN').value && n >= 1 && st && n !== st.count) socket.emit('picker:count', { n });
@@ -179,17 +188,21 @@
     $('showOnTv').classList.toggle('hidden', st.activeGame === 'picker');
     document.querySelectorAll('#countChips [data-n]').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === pk.count));
     if (pk.count > 5 && document.activeElement !== $('customN')) $('customN').value = pk.count;
-    $('repeatSwitch').classList.toggle('on', pk.noRepeat);
-    $('repeatSub').textContent = pk.noRepeat ? 'ON: people already picked are skipped' : 'OFF: anyone can be picked every time';
+    document.querySelectorAll('#rules [data-rule]').forEach((b) => b.classList.toggle('on', b.dataset.rule === pk.rule));
+    const resting = new Set(pk.restingIds || []);
 
     const online = st.players.filter((p) => p.connected);
     const picked = new Set(pk.pickedIds);
-    const pool = pk.noRepeat ? online.filter((p) => !picked.has(p.id)) : online;
+    const pool = pk.rule === 'never' ? online.filter((p) => !picked.has(p.id))
+      : pk.rule === 'rest' ? online.filter((p) => !resting.has(p.id)) : online;
     const spinning = pk.spin && !pk.spin.done;
     $('pickBtn').disabled = spinning || !pool.length;
     $('pickBtn').textContent = spinning ? 'Picking…' : `🎲 PICK ${pk.count}!`;
     $('poolHint').textContent = !online.length ? 'Nobody has joined yet. Have everyone scan the QR code on the TV.'
-      : `${pool.length} ${pool.length === 1 ? 'person' : 'people'} can be picked.` + (pk.noRepeat && picked.size ? ` (${picked.size} already picked)` : '') + ' Tip: press the space bar to pick.';
+      : `${pool.length} ${pool.length === 1 ? 'person' : 'people'} can be picked.`
+        + (pk.rule === 'never' && picked.size ? ` (${picked.size} already picked)` : '')
+        + (pk.rule === 'rest' && resting.size ? ` (${resting.size} sitting out this pick 💤)` : '')
+        + ' Tip: press the space bar to pick.';
 
     const r = $('result');
     if (pk.spin && pk.spin.done) {
@@ -210,7 +223,7 @@
     const list = st.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => a.joinedAt - b.joinedAt);
     $('plist').innerHTML = list.length ? list.map((p) => `
       <div class="p ${picked.has(p.id) ? 'picked' : ''}"><div class="dot ${p.connected ? '' : 'off'}"></div>
-        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}${p.manual ? ' <span class="tag">added</span>' : ''}</div>
+        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}${resting.has(p.id) ? ' <span class="rest" title="Picked last time, so they sit out the next pick">💤 sits out</span>' : ''}${p.manual ? ' <span class="tag">added</span>' : ''}</div>
         <button data-kick="${p.id}" data-name="${esc(p.name)}" title="Remove">✕ Remove</button></div>`).join('')
       : '<div style="color:var(--muted);padding:10px 0">No one yet. The QR code is on the TV.</div>';
   }

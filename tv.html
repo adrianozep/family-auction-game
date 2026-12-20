@@ -136,6 +136,7 @@
   .pickedNames div { background: #39d0b5; color: #062521; font-weight: 900; border-radius: 2vh; padding: 1.2vh 3vw; animation: slam .55s both;
     box-shadow: 0 0 4vh rgba(57,208,181,.55); max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip.picked { background: #39d0b5; color: #062521; border-color: #39d0b5; box-shadow: 0 0 2.5vh rgba(57,208,181,.8); transform: scale(1.04); z-index: 2; }
+  .chip.resting { opacity: .45; border-style: dashed; }
   .chip.flash { background: #ffc93c; color: #1a1530; border-color: #ffc93c; transform: scale(1.06); }
 
   /* Home / welcome screen */
@@ -597,16 +598,19 @@
       if (pickAnimId !== sp.id) {
         pickAnimId = sp.id;
         const k = sp.picked.length;
-        stage.innerHTML = `<div class="lbl">🎲 Picking ${k === 1 ? '1 person' : k + ' people'}…</div><div class="rolling" id="rolling" style="font-size:${k === 1 ? 8 : k === 2 ? 6 : 4.5}vh"></div>`;
+        const sitting = (pk.restingIds || []).map((id) => (pk.players.find((p) => p.id === id) || {}).name).filter(Boolean);
+        stage.innerHTML = `<div class="lbl">🎲 Picking ${k === 1 ? '1 person' : k + ' people'}…</div><div class="rolling" id="rolling" style="font-size:${k === 1 ? 8 : k === 2 ? 6 : 4.5}vh"></div>
+          ${sitting.length ? `<div class="code">💤 Sitting out this pick: ${sitting.map(esc).join(', ')}</div>` : ''}`;
         runPickAnimation(sp);
       }
-    } else if (stage.dataset.done !== sp.id) {
-      stage.dataset.done = sp.id;
+    } else if (stage.dataset.done !== sp.id + pk.rule) {
+      stage.dataset.done = sp.id + pk.rule;
       if (pickAnim) { clearTimeout(pickAnim); pickAnim = null; }
       const n = sp.picked.length;
       const fs = n === 1 ? 12 : n <= 2 ? 9 : n <= 4 ? 6.5 : n <= 6 ? 5 : 3.6;
       stage.innerHTML = `<div class="lbl">🎉 ${n === 1 ? 'Picked!' : `${n} people picked!`}</div>
-        <div class="pickedNames">${sp.picked.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>`;
+        <div class="pickedNames">${sp.picked.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>
+        ${pk.rule === 'rest' ? `<div class="code">💤 ${n === 1 ? 'They sit' : 'They sit'} out the next pick, so someone else gets a turn!</div>` : ''}`;
     }
     renderPickerWall();
   }
@@ -619,8 +623,12 @@
     fitWall(wall, list.length);
     const sp = pk.spin;
     const picked = new Set(sp && sp.done ? sp.picked.map((p) => p.id) : []);
-    wall.innerHTML = list.map((p) => `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${p.connected ? '' : 'off'}">
-      <div class="n">${esc(p.name)}</div></div>`).join('');
+    const resting = new Set(pk.restingIds || []);
+    wall.innerHTML = list.map((p) => {
+      const rest = resting.has(p.id) && !picked.has(p.id);
+      return `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${flash.has(p.id) ? 'flash' : ''} ${rest ? 'resting' : ''} ${p.connected ? '' : 'off'}">
+      <div class="n">${rest ? '💤 ' : ''}${esc(p.name)}</div></div>`;
+    }).join('');
   }
 
   // Flash through names, slowing down, then reveal (the server already chose)

@@ -125,8 +125,11 @@
   function render() {
     if (!me || !ps) return;
     const st = $('stage'), sp = ps.spin;
+    const resting = (ps.restingIds || []).includes(me.id);
     if (sp && !sp.done) {
-      st.innerHTML = `<div class="big"><span class="dice">🎲</span></div><div class="msg pulse">Picking…</div><div class="muted">Watch the TV!</div>`;
+      st.innerHTML = resting
+        ? `<div class="big">💤</div><div class="msg">You're sitting out this pick</div><div class="muted">You were just picked, so someone else gets a turn. You're back in after!</div>`
+        : `<div class="big"><span class="dice">🎲</span></div><div class="msg pulse">Picking…</div><div class="muted">Watch the TV!</div>`;
       return;
     }
     if (sp && sp.done) {
@@ -134,7 +137,7 @@
       if (mine && lastSpin !== sp.id && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 240]);
       lastSpin = sp.id;
       st.innerHTML = mine
-        ? `<div class="picked"><div class="big">🎉</div><div class="msg">You were picked!</div></div>`
+        ? `<div class="picked"><div class="big">🎉</div><div class="msg">You were picked!</div>${ps.rule === 'rest' ? '<div class="muted" style="margin-top:8px">You\'ll sit out the next pick 💤</div>' : ''}</div>`
         : `<div class="big">🙂</div><div class="msg">Not this time</div><div class="muted">Picked: ${sp.picked.map((p) => esc(p.name)).join(', ')}</div>`;
       return;
     }
