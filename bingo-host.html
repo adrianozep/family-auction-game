@@ -173,7 +173,7 @@
 
       <div class="vlabel">Pause between reads</div>
       <div class="chips" id="gapChips">
-        <button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
+        <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
         <button data-gap="2500">2.5s</button><button data-gap="3000">3s</button>
       </div>
 
@@ -284,6 +284,7 @@
         if (!hostSound) return;
         if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order }), 450); }
         if (f.type === 'bingoWin') SFX.play('bingoWin');
+        if (f.type === 'bingoStopVoice') Bingo.stopVoice();
         if (f.type === 'bingoNew') SFX.play('bingoNew');
       });
     },
@@ -379,6 +380,7 @@
     $('autoBtn').disabled = !a.running && !bs.left;
     document.querySelectorAll('#autoChips [data-sec]').forEach((b) => b.classList.toggle('on', Number(b.dataset.sec) * 1000 === a.ms));
     if (!a.running) $('autoHint').textContent = bs.winner ? 'Paused for the BINGO! check. Press Continue to keep going.'
+      : a.reread ? 'Paused in the middle of a read. Continue will say that number again, then keep going.'
       : 'Calls numbers on its own: it waits until each number is fully read out, then pauses before the next.';
     document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b.dataset.pat === bs.pattern));
     $('customBox').classList.toggle('hidden', bs.pattern !== 'custom');

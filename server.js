@@ -299,7 +299,8 @@ const bingo = {
   round: 1,
   pattern: 'line',
   repeat: 2, // how many times the TV says each number: 0 (off) to 3
-  gapMs: 1500, // pause between reads (1-3 s)
+  gapMs: 1500, // pause between reads (0.5-3 s)
+  rereadOnResume: false, // paused in the middle of reading: say that number again when continuing
   spanish: false, // also say it in Spanish
   order: 'grouped', // 'grouped' = all English then all Spanish; 'alternate' = English, Spanish, English, Spanish
   customCells: [0, 6, 12, 18, 24, 4, 8, 16, 20], // host-drawn pattern (squares 0-24, 12 = FREE)
@@ -328,7 +329,7 @@ function broadcastBingo() {
     left: bingo.bag.length,
     winner: bingo.winner,
     callId: bingo.callId,
-    auto: { running: bingo.autoRunning, ms: bingo.autoMs, nextAt: bingo.nextAt, reading: !!bingo.reading },
+    auto: { running: bingo.autoRunning, ms: bingo.autoMs, nextAt: bingo.nextAt, reading: !!bingo.reading, reread: bingo.rereadOnResume },
     activeGame,
     serverNow: Date.now(),
   });
@@ -387,6 +388,7 @@ function registerBingo(socket) {
   socket.on('bingo:showOnTv', () => setActiveGame('bingo'));
   socket.on('bingo:newGame', act(() => {
     bingoStopAuto();
+    bingo.rereadOnResume = false;
     bingo.round = 1;
     bingo.bag = shuffledBag();
     bingo.called = [];
@@ -397,6 +399,7 @@ function registerBingo(socket) {
   }));
   socket.on('bingo:newRound', act(() => {
     bingoStopAuto();
+    bingo.rereadOnResume = false;
     bingo.round += 1;
     bingo.bag = shuffledBag();
     bingo.called = [];
@@ -419,7 +422,7 @@ function registerBingo(socket) {
     bingo.pattern = 'custom';
   }));
   socket.on('bingo:voice', act(({ gapMs, spanish, order }) => {
-    if (gapMs !== undefined) { const g = Math.round(Number(gapMs)); if (g >= 1000 && g <= 3000) bingo.gapMs = g; }
+    if (gapMs !== undefined) { const g = Math.round(Number(gapMs)); if (g >= 500 && g <= 3000) bingo.gapMs = g; }
     if (spanish !== undefined) bingo.spanish = !!spanish;
     if (order === 'grouped' || order === 'alternate') bingo.order = order;
   }));
@@ -428,17 +431,33 @@ function registerBingo(socket) {
     if (t >= 0 && t <= 3) bingo.repeat = t;
   }));
   socket.on('bingo:next', act(() => {
+    bingo.rereadOnResume = false;
     if (!bingoCallNext()) return hostToast(socket, 'All 75 numbers have been called');
     if (bingo.autoRunning) bingoAfterCall(); // calling by hand restarts the wait
   }));
   // ---- Automatic calling ----
   socket.on('bingo:autoStart', act(() => {
+    const last = bingo.called[bingo.called.length - 1];
+    if (bingo.rereadOnResume && last) {
+      // it was paused mid-read: read that same number again, then carry on
+      bingo.rereadOnResume = false;
+      bingo.autoRunning = true;
+      bingo.callId += 1;
+      fx('bingoCall', { n: last, letter: bingoLetter(last), ...voiceOpts(), callId: bingo.callId, reread: true });
+      bingoAfterCall();
+      return;
+    }
     if (!bingo.bag.length) return hostToast(socket, 'All 75 numbers have been called. Start a new round.');
     bingo.autoRunning = true;
-    bingoCallNext(); // first number right away
+    bingoCallNext(); // next number right away
     if (bingo.bag.length) bingoAfterCall(); else bingoStopAuto();
   }));
-  socket.on('bingo:autoPause', act(() => bingoStopAuto()));
+  // Pause stops everything immediately, including a number being read out
+  socket.on('bingo:autoPause', act(() => {
+    bingo.rereadOnResume = !!bingo.reading; // was it still being read?
+    bingoStopAuto();
+    fx('bingoStopVoice');
+  }));
   socket.on('bingo:autoInterval', act(({ seconds }) => {
     const s = Math.round(Number(seconds));
     if (!(s >= 1 && s <= 60)) return hostToast(socket, 'Pick between 1 and 60 seconds');

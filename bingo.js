@@ -120,7 +120,8 @@ window.Bingo = (() => {
       const u = new SpeechSynthesisUtterance(lang === 'es' ? `${SPOKEN_ES[L]}... ${numEs(n)}` : `${SPOKEN[L]}... ${n}`);
       if (lang === 'es') { u.lang = (voiceEs && voiceEs.lang) || 'es-MX'; if (voiceEs) u.voice = voiceEs; }
       else { u.lang = (voiceEn && voiceEn.lang) || 'en-US'; if (voiceEn) u.voice = voiceEn; }
-      u.rate = 0.85; u.pitch = 1; u.volume = 1;
+      // Spanish numbers have more syllables, so read a little faster to keep the same pace as English
+      u.rate = lang === 'es' ? 1.05 : 0.85; u.pitch = 1; u.volume = 1;
       let finished = false;
       const next = () => {
         if (finished || token !== sayToken) return;
@@ -135,6 +136,12 @@ window.Bingo = (() => {
     };
     speakOne();
   }
+  // Stop talking right now (used when the host pauses automatic calling)
+  function stopVoice() {
+    sayToken++;
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
   // Browsers only allow speech after a click; call this from a click handler
   function unlockVoice() {
     if (!window.speechSynthesis) return;
@@ -143,5 +150,5 @@ window.Bingo = (() => {
     speechSynthesis.speak(u);
   }
 
-  return { LETTERS, COLORS, PATTERNS, ORDER, info, letterOf, patternCard, board, ball, say, unlockVoice, readPlan, planPreview, hasSpanishVoice };
+  return { LETTERS, COLORS, PATTERNS, ORDER, info, letterOf, patternCard, board, ball, say, stopVoice, unlockVoice, readPlan, planPreview, hasSpanishVoice };
 })();

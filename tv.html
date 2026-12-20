@@ -361,6 +361,7 @@
         break;
       case 'pickerStart': SFX.play('wheelStart'); break;
       case 'pickerDone': SFX.play('wheelWin'); setTimeout(confetti, 150); break;
+      case 'bingoStopVoice': Bingo.stopVoice(); break;
       case 'bingoCall':
         SFX.play('bingoBall');
         setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order },
@@ -742,7 +743,9 @@
     }
     $('roundTxt').textContent = `Round ${bs.round}`;
     const last = bs.called[bs.called.length - 1];
-    if (lastCallId !== bs.callId) {
+    const lastN = bs.called[bs.called.length - 1];
+    if (lastCallId !== bs.callId && window._lastBallN !== lastN) {
+      window._lastBallN = lastN;
       lastCallId = bs.callId;
       $('bigBall').innerHTML = last ? Bingo.ball(last, 'big pop')
         : `<div class="ball big empty"><span class="bN">Get your<br>cards ready!</span></div>`;
