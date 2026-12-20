@@ -68,6 +68,9 @@
   .spinBtn { width: 100%; max-width: 520px; font-size: 26px; padding: 18px; margin-top: 14px; border-radius: 16px; }
   .result { margin: 12px auto 0; max-width: 520px; padding: 14px; border-radius: 14px; background: rgba(255,201,60,.15); border: 2px solid var(--gold);
     font-size: 20px; font-weight: 800; }
+  .themeRow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .themeRow label { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 800; white-space: nowrap; }
+  .themeRow select { flex: 1; font: inherit; font-weight: 700; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #17133a; color: var(--text); cursor: pointer; }
   .backBtn { width: 100%; max-width: 520px; margin: 8px auto 0; display: block; font-size: 17px; padding: 12px; }
   .result small { display: block; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 4px; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
@@ -144,6 +147,18 @@
         <button class="gold" id="addBtn">Add</button>
       </div>
       <div class="hint">Up to 30 prizes, 30 characters each. Tip: paste a list (one per line) to add many at once.</div>
+      <div class="themeRow"><label for="theme">Prize colors</label>
+        <select id="theme">
+          <option value="rainbow">🌈 Rainbow</option>
+          <option value="random">🎲 Random</option>
+          <option value="green">🟢 Green</option>
+          <option value="blue">🔵 Blue</option>
+          <option value="purple">🟣 Purple</option>
+          <option value="pink">🩷 Pink</option>
+          <option value="orange">🟠 Orange</option>
+          <option value="yellow">🟡 Yellow</option>
+          <option value="teal">🩵 Teal</option>
+        </select></div>
       <div class="items" id="items"></div>
       <div class="row" style="margin-top:12px">
         <button class="hidden grow" id="restoreBtn"></button>
@@ -207,7 +222,7 @@
       sk.on('disconnect', () => { if (connected) $('conn').classList.remove('hidden'); });
       sk.on('toast', toast);
       sk.on('wheelState', (st) => {
-        clockOffset = st.serverNow - Date.now(); ws = st;
+        clockOffset = st.serverNow - Date.now(); ws = st; Wheel.setTheme(st.theme);
         // Opening Spin the Wheel's host controls puts the wheel on the TV
         if (!askedForTv) { askedForTv = true; sk.emit('wheel:showOnTv'); }
         render();
@@ -260,6 +275,7 @@
   $('showOnTv').onclick = () => socket.emit('wheel:showOnTv');
   // Close the result (here and on the TV) and show the wheel, ready for the next spin
   $('backBtn').onclick = () => socket.emit('wheel:dismiss');
+  $('theme').onchange = () => socket.emit('wheel:theme', { theme: $('theme').value });
   document.querySelector('.specials').addEventListener('click', (e) => {
     if (!ws) return;
     const c = e.target.closest('[data-sp]'), w = e.target.closest('[data-sw]');
@@ -297,8 +313,11 @@
     $('count').textContent = `${ws.items.length} / ${ws.max}`;
     $('onTv').classList.toggle('hidden', ws.activeGame !== 'wheel');
     $('showOnTv').classList.toggle('hidden', ws.activeGame === 'wheel');
+    const pc = Wheel.prizeColors(ws.items);
+    if (document.activeElement !== $('theme')) $('theme').value = ws.theme || 'rainbow';
+    $('theme').disabled = spinning;
     $('items').innerHTML = ws.items.length
-      ? ws.items.map((it, i) => `<div class="item"><div class="sw" style="background:${COLORS[i % COLORS.length]}"></div>
+      ? ws.items.map((it, i) => `<div class="item"><div class="sw" style="background:${pc[i]}"></div>
           <div class="t">${esc(it.text)}</div><button data-id="${it.id}" ${spinning ? 'disabled' : ''}>✕</button></div>`).join('')
       : '<div style="color:var(--muted);padding:10px 0">No prizes yet. Add some above.</div>';
     $('addBtn').disabled = ws.items.length >= ws.max;

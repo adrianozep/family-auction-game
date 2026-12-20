@@ -7,6 +7,42 @@ window.Wheel = (() => {
   const mod = (x) => ((x % TAU) + TAU) % TAU;
   const easeOut = (t) => 1 - Math.pow(1 - t, 4); // fast start, long slow finish
 
+  // Colour themes for the host's prizes (special slices always keep their own colours)
+  const THEMES = {
+    green: ['#2ee59d', '#13a86e', '#8ff2c9'],
+    blue: ['#4cc9f0', '#1f7fd1', '#a3e6fa'],
+    purple: ['#b388ff', '#7443f0', '#dccaff'],
+    pink: ['#f472b6', '#d01f75', '#fbbfdc'],
+    orange: ['#ff8a3d', '#d9600f', '#ffc196'],
+    yellow: ['#ffc93c', '#d99a00', '#ffe596'],
+    teal: ['#39d0b5', '#0f8f80', '#95ecdc'],
+  };
+  let theme = 'rainbow';
+  const RANDOM_POOL = ['#ffc93c', '#2ee59d', '#4cc9f0', '#b388ff', '#ff8a3d', '#39d0b5', '#f472b6', '#7dd3fc', '#a3e635', '#facc15', '#60a5fa', '#c084fc', '#34d399', '#fdba74'];
+  const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  // One colour per prize (in wheel order), never the same as the slice next to it
+  function prizeColors(prizes) {
+    const n = prizes.length, out = [];
+    for (let i = 0; i < n; i++) {
+      let c;
+      if (THEMES[theme]) {
+        const p = THEMES[theme];
+        c = p[i % 2];
+        if (n > 1 && i === n - 1 && n % 2 === 1) c = p[2]; // odd count: last slice gets the third shade
+      } else if (theme === 'random') {
+        let k = hash(prizes[i].id || prizes[i].text) % RANDOM_POOL.length;
+        while (RANDOM_POOL[k] === out[i - 1] || (i === n - 1 && n > 1 && RANDOM_POOL[k] === out[0])) k = (k + 1) % RANDOM_POOL.length;
+        c = RANDOM_POOL[k];
+      } else c = colorFor(i, n);
+      out.push(c);
+    }
+    return out;
+  }
+  // light slices get dark text, dark slices get white text
+  function textOn(hex) {
+    const v = parseInt(hex.slice(1), 16), r = v >> 16, g = (v >> 8) & 255, b = v & 255;
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#14112b' : '#ffffff';
+  }
   function colorFor(i, n) {
     let c = COLORS[i % COLORS.length];
     // avoid two neighbours with the same colour where the wheel wraps around
@@ -55,7 +91,7 @@ window.Wheel = (() => {
       return;
     }
     const seg = TAU / n;
-    const realN = items.filter((it) => !it.kind).length;
+    const realCols = prizeColors(items.filter((it) => !it.kind));
     let realIdx = 0;
     const fontPx = Math.max(9, Math.min(size * 0.05, (R * seg) * 0.3, size * 0.075 - n * size * 0.0012));
     for (let i = 0; i < n; i++) {
@@ -64,7 +100,7 @@ window.Wheel = (() => {
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a1); ctx.closePath();
       const spc = SPECIAL[items[i].kind];
       // prizes keep the same colour as their swatch in the host list (counted without the special slices)
-      const col = spc ? spc.bg : colorFor(realIdx++, realN);
+      const col = spc ? spc.bg : realCols[realIdx++];
       ctx.fillStyle = col; ctx.fill();
       if (i === highlight) {
         ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill(); ctx.restore();
@@ -75,7 +111,7 @@ window.Wheel = (() => {
       ctx.save();
       const mid = a0 + seg / 2;
       ctx.translate(cx, cy); ctx.rotate(mid);
-      ctx.fillStyle = spc ? spc.fg : TEXT_DARK.has(col) ? '#14112b' : '#ffffff';
+      ctx.fillStyle = spc ? spc.fg : textOn(col);
       const maxW = R * 0.8 - size * 0.075;
       let fp = fontPx;
       const setFont = () => { ctx.font = `800 ${fp}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
@@ -120,5 +156,6 @@ window.Wheel = (() => {
     return () => { stopped = true; if (raf) cancelAnimationFrame(raf); };
   }
 
-  return { draw, animate, indexAt };
+  const setTheme = (t) => { theme = t || 'rainbow'; };
+  return { draw, animate, indexAt, prizeColors, setTheme };
 })();

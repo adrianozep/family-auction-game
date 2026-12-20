@@ -205,3 +205,5 @@ Set how many of each (1 to 5) and switch each one on or off. Then choose whether
 **Clear all prizes** empties the wheel completely, including the last spin still showing. **Prizes won** fills its whole column on the host screen, with the text size adjusting to fit. On the TV it scrolls slowly in a loop when the list is longer than the box.
 
 After a spin lands, the TV shows the result until you press **🎡 Back to the wheel** on the host screen (or just press SPIN again).
+
+**Prize colors** (dropdown under the prize box): 🌈 Rainbow, 🎲 Random, or one color (green, blue, purple, pink, orange, yellow, teal). With one color, slices alternate light and dark shades so they're easy to tell apart. Special slices always stay red (Skip a turn) and black (Steal a prize).

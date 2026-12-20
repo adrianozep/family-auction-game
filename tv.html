@@ -514,11 +514,12 @@
         </div>`;
     }
     const spinning = ws.spin && !ws.spin.done;
-    const COLORS = ['#ff5c7a', '#ffc93c', '#2ee59d', '#4cc9f0', '#b388ff', '#ff8a3d', '#39d0b5', '#f472b6', '#7dd3fc', '#a3e635'];
+    Wheel.setTheme(ws.theme);
+    const pc = Wheel.prizeColors(ws.items);
     $('pleft').textContent = `${ws.items.length} left`;
     $('plist').classList.toggle('many', ws.items.length > 14);
     $('plist').innerHTML = ws.items.length
-      ? ws.items.map((it, i) => `<div style="border-left-color:${COLORS[i % COLORS.length]}">${esc(it.text)}</div>`).join('')
+      ? ws.items.map((it, i) => `<div style="border-left-color:${pc[i]}">${esc(it.text)}</div>`).join('')
       : `<div class="emptyNote" style="grid-column:1/-1;border:0;background:none">No prizes yet. The host adds them.</div>`;
     renderWonList();
 

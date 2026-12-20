@@ -114,6 +114,7 @@ const wheel = {
   results: [], // { text, who }
   // Special slices the host can switch on: they stay on the wheel when they land
   specials: { skip: { on: false, count: 1, used: 0 }, steal: { on: false, count: 1, used: 0 } },
+  theme: 'rainbow', // prize colours: rainbow, random, or one colour
   specialsStay: true, // true: special slices stay on the wheel all game; false: each one comes off when it lands
 };
 const SPECIAL_TEXT = { skip: 'Skip a turn', steal: 'Steal a prize' };
@@ -570,6 +571,7 @@ function broadcastWheel() {
     slices: wheelSlices(),
     specials: wheel.specials,
     specialsStay: wheel.specialsStay,
+    theme: wheel.theme,
     stealReady: stealReady(),
     restAngle: wheel.restAngle,
     spin: wheel.spin,
@@ -796,6 +798,11 @@ function registerWheel(socket) {
       const c = Math.round(Number(count));
       if (c >= 1 && c <= SPECIAL_MAX) { wheel.specials[kind].count = c; wheel.specials[kind].used = 0; }
     }
+  }));
+  socket.on('wheel:theme', won(({ theme }) => {
+    if (!['rainbow', 'random', 'green', 'blue', 'purple', 'pink', 'orange', 'yellow', 'teal'].includes(theme)) return;
+    if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
+    wheel.theme = theme;
   }));
   socket.on('wheel:specialsStay', won(({ stay }) => {
     if (wheelSpinning()) return hostToast(socket, 'Wait for the wheel to stop');
