@@ -184,3 +184,8 @@ When a new version of the app is published, every open screen (TV, host screens,
 - `PUBLIC_URL=https://your-domain npm start`: if you host it online, for example on Render, this makes the QR code point to that address.
 
 Note: game data lives in memory. Restarting the server starts a fresh game.
+
+### Host screens fit your screen
+On a laptop or desktop, every host screen (Auction Night, Spin the Wheel, Bingo, Random Picker) stretches to fill the whole window, with no page scrolling and no empty space. The big things (current bid, the wheel, the Bingo ball and board, the PICK button) grow on bigger screens and shrink on smaller ones. Long lists (players, prizes, people) scroll inside their own box. The Random Picker host shows only the last 3 picks.
+
+In Bingo, if you press 🎉 BINGO! while a number is being read, both ↩ Oops and ▶ Continue automatic read that same number again before carrying on.

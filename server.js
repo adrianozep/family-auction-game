@@ -452,8 +452,9 @@ function registerBingo(socket) {
   socket.on('bingo:autoStart', act(() => {
     const last = bingo.called[bingo.called.length - 1];
     if (bingo.rereadOnResume && last) {
-      // it was paused mid-read: read that same number again, then carry on
+      // it was paused (or BINGO! was pressed) mid-read: read that same number again, then carry on
       bingo.rereadOnResume = false;
+      bingo.winner = null; bingo.oops = null; // continuing means it wasn't a bingo
       bingo.autoRunning = true;
       bingo.callId += 1;
       fx('bingoCall', { n: last, letter: bingoLetter(last), ...voiceOpts(), callId: bingo.callId, reread: true });
@@ -496,7 +497,7 @@ function registerBingo(socket) {
     // stop everything right away (voice too) so the card can be checked
     bingo.oops = { reread: !!bingo.speaking, resumeAuto: bingo.autoRunning };
     bingoStopAuto();
-    bingo.rereadOnResume = false;
+    bingo.rereadOnResume = bingo.oops.reread; // "Continue automatic" also re-reads a cut-off number
     bingo.speaking = null;
     fx('bingoStopVoice');
     bingo.winner = { who: cleanName(who || ''), at: Date.now() };
@@ -506,6 +507,7 @@ function registerBingo(socket) {
   socket.on('bingo:dismissWinner', act(() => {
     bingo.winner = null;
     const o = bingo.oops || {}; bingo.oops = null;
+    bingo.rereadOnResume = false; // handled here
     const last = bingo.called[bingo.called.length - 1];
     if (o.reread && last) {
       bingo.callId += 1;

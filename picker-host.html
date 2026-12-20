@@ -71,6 +71,19 @@
   .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; max-width: 90%; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
+
+  /* Auto-fit: fills the whole window (no page scrolling); long lists scroll inside their own box */
+  @media (min-width: 861px) {
+    #app { display: flex; flex-direction: column; height: 100vh; }
+    main { flex: 1; min-height: 0; max-width: none; width: 100%; align-items: stretch; grid-template-columns: 1fr minmax(380px, 32%); }
+    main > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    main > .card > * { flex-shrink: 0; }
+    .pickBtn { font-size: clamp(24px, 4.2vh, 46px); padding: clamp(14px, 3.2vh, 40px); }
+    .names span { font-size: clamp(20px, 3.2vh, 36px); }
+    main > .card:first-child { justify-content: space-evenly; }
+    main > .card > .plist { flex: 1 1 0; max-height: none; min-height: 80px; }
+    @media (max-height: 820px) { .top { padding: 8px 18px; } main { padding: 10px; gap: 10px; } .card { padding: 12px; } }
+  }
 </style>
 </head>
 <body>
@@ -105,7 +118,7 @@
       <div class="hint" id="poolHint"></div>
       <div class="result hidden" id="result"><div class="lbl" id="resultLbl"></div><div class="names" id="resultNames"></div></div>
       <div class="card hist" style="margin-top:18px;background:transparent">
-        <h3><span>Past picks</span><button id="clearBtn" style="padding:4px 8px;font-size:12px">Clear picks</button></h3>
+        <h3><span>Last 3 picks</span><button id="clearBtn" style="padding:4px 8px;font-size:12px">Clear picks</button></h3>
         <div id="hist"><div style="color:var(--muted)">No picks yet</div></div>
       </div>
     </div>
@@ -229,7 +242,7 @@
     } else r.classList.add('hidden');
 
     $('hist').innerHTML = pk.history.length
-      ? pk.history.slice().reverse().map((names, i) => `<div>#${pk.history.length - i}: <b>${names.map(esc).join(', ')}</b></div>`).join('')
+      ? pk.history.slice(-3).reverse().map((names, i) => `<div>#${pk.history.length - i}: <b>${names.map(esc).join(', ')}</b></div>`).join('')
       : '<div style="color:var(--muted)">No picks yet</div>';
 
     $('roomCode').textContent = st.code;
