@@ -119,7 +119,7 @@
   .wlist .wtrack > div { display: flex; justify-content: space-between; gap: 1vw; padding: .8vh 0; border-bottom: 1px solid var(--line); font-size: 2.2vh; }
   .wlist .wtrack.roll { animation: wroll var(--dur, 20s) linear infinite; }
   @keyframes wroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
-  .wheelWinner.skip .prize { color: #d1d5db; }
+  .wheelWinner.skip .prize { color: #ff1a1a; }
   .wheelWinner.steal .prize { color: #fff; background: #000; border-radius: 2vh; padding: 1vh 3vw; }
   .emptyNote { color: var(--muted); font-size: 2.2vh; }
 
@@ -546,8 +546,7 @@
         const whoS = ws.spin.who ? esc(ws.spin.who) : '';
         if (ws.spin.kind === 'skip') d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
           <div class="prize">⏭ SKIP A TURN</div>
-          <div class="who" style="color:var(--text)">${whoS ? `${whoS} skips this turn 😅` : 'Your turn is skipped 😅'}</div>
-          <div class="sub">Next person, you're up!</div>`;
+          <div class="who" style="color:var(--text)">${whoS ? `${whoS} skips this turn 😅` : 'Your turn is skipped 😅'}</div>`;
         else if (ws.spin.kind === 'steal') d.innerHTML = `<div class="lbl">🎡 The wheel landed on…</div>
           <div class="prize">🦹 STEAL A PRIZE!</div>
           <div class="who">${whoS ? `${whoS} steals a prize from someone!` : 'Steal a prize from someone!'}</div>

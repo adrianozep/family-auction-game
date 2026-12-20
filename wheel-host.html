@@ -81,7 +81,7 @@
   .specials .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 800; }
   .sp { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; align-items: center; }
   .spName { overflow: hidden; text-overflow: ellipsis; padding: 8px 8px; border-radius: 10px; font-weight: 900; color: #fff; font-size: 13px; white-space: nowrap; }
-  .spName.skip { background: #6b7280; } .spName.steal { background: #000; border: 1px solid #000; }
+  .spName.skip { background: #ff1a1a; } .spName.steal { background: #000; border: 1px solid #000; }
   .cnt { display: flex; align-items: center; gap: 4px; }
   .cnt { gap: 2px; } .cnt button { padding: 3px 8px; font-size: 15px; }
   .cnt b { min-width: 18px; text-align: center; }
@@ -92,7 +92,7 @@
   .stayRow button { padding: 7px 6px; font-size: 13px; }
   .stayRow button.sel { background: var(--purple); color: #1a1240; border-color: transparent; }
   .spLeft { display: block; font-size: 10.5px; color: rgba(255,255,255,.8); font-weight: 600; } .spLeft:empty { display: none; }
-  .result.skip { background: rgba(107,114,128,.25); border-color: #6b7280; }
+  .result.skip { background: rgba(255,26,26,.18); border-color: #ff1a1a; }
   .result.steal { background: #000; border-color: #000; color: #fff; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; }
   #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
@@ -332,7 +332,7 @@
       r.className = 'result' + (ws.spin.kind ? ' ' + ws.spin.kind : '');
       const who = ws.spin.who ? esc(ws.spin.who) : '';
       r.innerHTML = ws.spin.kind === 'skip'
-        ? `⏭ Skip a turn!<small>${who ? who + ' skips this turn. ' : ''}Next person, spin!</small>`
+        ? `⏭ Skip a turn!${who ? `<small>${who} skips this turn.</small>` : ''}`
         : ws.spin.kind === 'steal'
         ? `🦹 Steal a prize!<small>${who ? who + ' steals' : 'Steal'} a prize someone has already won.</small>`
         : `🎁 The wheel landed on: ${esc(ws.spin.prize)}<small>${who ? who + ' wins this prize. ' : ''}It's been taken off the wheel. Spin again whenever you're ready.</small>`;

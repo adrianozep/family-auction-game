@@ -3,7 +3,7 @@ window.Wheel = (() => {
   const TAU = Math.PI * 2;
   const COLORS = ['#ff5c7a', '#ffc93c', '#2ee59d', '#4cc9f0', '#b388ff', '#ff8a3d', '#39d0b5', '#f472b6', '#7dd3fc', '#a3e635'];
   const TEXT_DARK = new Set(['#ffc93c', '#2ee59d', '#4cc9f0', '#39d0b5', '#7dd3fc', '#a3e635', '#ff8a3d', '#f472b6']);
-  const SPECIAL = { skip: { bg: '#6b7280', fg: '#ffffff' }, steal: { bg: '#000000', fg: '#ffffff' } };
+  const SPECIAL = { skip: { bg: '#ff1a1a', fg: '#ffffff' }, steal: { bg: '#000000', fg: '#ffffff' } };
   const mod = (x) => ((x % TAU) + TAU) % TAU;
   const easeOut = (t) => 1 - Math.pow(1 - t, 4); // fast start, long slow finish
 
@@ -80,9 +80,9 @@ window.Wheel = (() => {
       let fp = fontPx;
       const setFont = () => { ctx.font = `800 ${fp}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
       setFont();
-      // special slices always show their full name: no emoji, and they may shrink further than prizes
-      const txt = items[i].text;
-      while (ctx.measureText(txt).width > maxW && fp > fontPx * (spc ? 0.3 : 0.6)) { fp -= 1; setFont(); }
+      // special slices always show their full name with the emoji: the text shrinks until it fits
+      const txt = (items[i].kind === 'skip' ? '⏭️ ' : items[i].kind === 'steal' ? '🦹 ' : '') + items[i].text;
+      while (ctx.measureText(txt).width > maxW && fp > (spc ? 5 : fontPx * 0.6)) { fp -= spc ? 0.5 : 1; setFont(); }
       const label = fitText(ctx, txt, maxW);
       // Labels are fixed to their slice and turn with the wheel, so they never jump or flip mid-spin
       ctx.textBaseline = 'middle';
