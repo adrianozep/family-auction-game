@@ -114,6 +114,7 @@
     <h3><span>Round</span><b id="roundNo">1</b></h3>
     <button class="gold" id="newRoundBtn" style="width:100%;font-size:18px;padding:14px">🔄 Start a new round</button>
     <div class="hint">Puts all 75 numbers back and shuffles them.</div>
+    <button id="newGameBtn" style="width:100%;margin-top:10px">🆕 New game (back to round 1)</button>
 
     <div class="sect">
       <h3><span>How to win</span></h3>
@@ -217,7 +218,7 @@
       });
     },
   });
-  $('logoutBtn').onclick = () => confirm('Log out of the host controls on this device? (All three games use the same host key.)') && HostAuth.logout();
+  $('logoutBtn').onclick = () => confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)') && HostAuth.logout();
 
   // Host-screen voice is off by default (the TV does the talking)
   let hostSound = false;
@@ -235,6 +236,7 @@
     socket.emit('bingo:newRound'); $('who').value = '';
   };
   $('newRoundBtn').onclick = newRound;
+  $('newGameBtn').onclick = () => confirm('Start a new Bingo game? Rounds start back at 1 and all numbers are reshuffled.') && (socket.emit('bingo:newGame'), $('who').value = '');
   $('winNewBtn').onclick = () => { socket.emit('bingo:newRound'); $('who').value = ''; };
   $('nextBtn').onclick = () => socket.emit('bingo:next');
   $('againBtn').onclick = () => socket.emit('bingo:sayAgain');

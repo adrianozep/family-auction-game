@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Random Picker — Host · Family Game Night</title>
+<style>
+  :root {
+    --bg: #14112b; --card: #221d45; --card2: #2b255a; --line: #3a3370; --text: #f5f3ff; --muted: #a59fd6;
+    --gold: #ffc93c; --green: #2ee59d; --red: #ff5c7a; --teal: #39d0b5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .hidden { display: none !important; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; padding: 10px 14px; font-weight: 700;
+    background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .teal { background: var(--teal); color: #062521; border-color: transparent; }
+  .green { background: var(--green); color: #0f2a1f; border-color: transparent; }
+  input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #17133a; color: var(--text); outline: none; min-width: 0; }
+  input:focus { border-color: var(--gold); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--card);
+    border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
+  .brand { font-size: 22px; font-weight: 900; }
+  .brand span { color: var(--gold); }
+  .brand .gameTag { display: inline-block; margin-left: 10px; padding: 5px 12px; border-radius: 99px; background: var(--teal); color: #062521;
+    font-size: 14px; font-weight: 900; vertical-align: middle; }
+  .onTv { padding: 6px 12px; border-radius: 99px; font-weight: 800; font-size: 13px; background: var(--green); color: #0f2a1f; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 16px; padding: 16px; align-items: start; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .card h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; }
+  .card h3 b { color: var(--text); letter-spacing: 0; font-size: 15px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips button { min-width: 56px; font-size: 20px; padding: 12px 14px; }
+  .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
+  .pickBtn { width: 100%; font-size: 28px; padding: 22px; border-radius: 16px; margin-top: 18px; }
+  .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #17133a; border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; margin-top: 16px; cursor: pointer; }
+  .switchRow .lbl { font-weight: 700; } .switchRow .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .switch { position: relative; width: 56px; height: 30px; flex: none; border-radius: 99px; background: #3d3a5c; transition: background .2s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
+  .switch.on { background: var(--green); } .switch.on::after { left: 29px; }
+  .result { margin-top: 18px; padding: 16px; border-radius: 14px; background: rgba(57,208,181,.12); border: 2px solid var(--teal); text-align: center; }
+  .result .lbl { color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+  .names { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+  .names span { background: var(--teal); color: #062521; font-weight: 900; font-size: 22px; padding: 8px 14px; border-radius: 12px; }
+  .plist { max-height: 55vh; overflow: auto; }
+  .p { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); } .dot.off { background: #666; }
+  .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p.picked .pname { color: var(--teal); }
+  .p button { padding: 4px 9px; font-size: 13px; }
+  .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #toast { position: fixed; right: 20px; bottom: 20px; background: #000d; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 9; max-width: 90%; }
+  #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); text-align: center; font-weight: 700; padding: 4px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="conn" class="hidden">Disconnected from server — reconnecting…</div>
+
+<section id="app" class="hidden">
+  <div class="top">
+    <div class="brand">Family Game <span>Night</span> <span class="gameTag">🎲 Random Picker</span></div>
+    <div class="row">
+      <span class="onTv hidden" id="onTv">📺 On the TV now</span>
+      <button class="green hidden" id="showOnTv">📺 Show this game on the TV</button>
+      <a href="/tv" target="_blank" style="text-decoration:none"><button>Open TV screen</button></a>
+      <a href="/" style="text-decoration:none"><button>🏠 Home</button></a>
+      <button id="logoutBtn">🔒 Log out</button>
+    </div>
+  </div>
+
+  <main>
+    <div class="card">
+      <h3><span>How many people to pick</span></h3>
+      <div class="chips" id="countChips">
+        <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button>
+        <input id="customN" type="number" inputmode="numeric" min="1" max="100" placeholder="Other #" style="width:110px;font-size:18px" />
+      </div>
+      <div class="switchRow" id="repeatRow">
+        <div><div class="lbl">Don't pick the same person twice</div>
+          <div class="sub" id="repeatSub">OFF: anyone can be picked every time</div></div>
+        <div class="switch" id="repeatSwitch"></div>
+      </div>
+      <button class="teal pickBtn" id="pickBtn">🎲 PICK!</button>
+      <div class="hint" id="poolHint"></div>
+      <div class="result hidden" id="result"><div class="lbl" id="resultLbl"></div><div class="names" id="resultNames"></div></div>
+      <div class="card hist" style="margin-top:18px;background:transparent">
+        <h3><span>Past picks</span><button id="clearBtn" style="padding:4px 8px;font-size:12px">Clear picks</button></h3>
+        <div id="hist"><div style="color:var(--muted)">No picks yet</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span>People in the room</span><b id="pcount">0</b></h3>
+      <div class="hint" style="margin:-4px 0 10px">The Random Picker has its own QR code on the TV (separate from Auction Night). Everyone scans it and types a nickname. Only people who are online (green dot) can be picked.</div>
+      <div class="hint" style="margin:-4px 0 10px">Room code: <b id="roomCode" style="color:var(--text)">—</b></div>
+      <input id="search" placeholder="Search…" style="width:100%;margin-bottom:8px" />
+      <div class="plist" id="plist"></div>
+    </div>
+  </main>
+</section>
+
+<div id="toast" class="hidden"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/hostauth.js"></script>
+<script src="/sfx.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 3000);
+  }
+
+  let st = null, socket = null, askedForTv = false, connected = false;
+  HostAuth.start({
+    title: '🎲 Random Picker', color: '#39d0b5',
+    setup(sk) {
+      socket = sk;
+      sk.on('connect', () => { connected = true; $('conn').classList.add('hidden'); });
+      sk.on('disconnect', () => { if (connected) $('conn').classList.remove('hidden'); });
+      sk.on('toast', toast);
+      sk.on('pickerState', (s) => { st = s; render(); });
+    },
+    onAuthed(sk) {
+      // Opening the picker's host controls puts it on the TV
+      if (!askedForTv) { askedForTv = true; sk.emit('picker:showOnTv'); }
+    },
+  });
+  $('logoutBtn').onclick = () => confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)') && HostAuth.logout();
+
+  $('countChips').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { $('customN').value = ''; socket.emit('picker:count', { n: Number(b.dataset.n) }); } });
+  $('customN').addEventListener('change', () => { const n = Math.round(Number($('customN').value)); if (n >= 1) socket.emit('picker:count', { n }); });
+  $('repeatRow').onclick = () => st && socket.emit('picker:noRepeat', { on: !st.noRepeat });
+  $('pickBtn').onclick = () => {
+    const n = Math.round(Number($('customN').value));
+    if ($('customN').value && n >= 1 && st && n !== st.count) socket.emit('picker:count', { n });
+    socket.emit('picker:pick');
+  };
+  $('clearBtn').onclick = () => st && st.history.length && confirm('Clear the list of past picks? Everyone can be picked again.') && socket.emit('picker:clear');
+  $('showOnTv').onclick = () => socket.emit('picker:showOnTv');
+  $('search').oninput = () => render();
+  $('plist').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kick]');
+    if (b && confirm(`Remove ${b.dataset.name} from the Random Picker?`)) socket.emit('picker:kick', { id: b.dataset.kick });
+  });
+  document.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && e.code === 'Space') { e.preventDefault(); $('pickBtn').click(); } });
+
+  function render() {
+    if (!st) return;
+    const pk = st;
+    $('onTv').classList.toggle('hidden', st.activeGame !== 'picker');
+    $('showOnTv').classList.toggle('hidden', st.activeGame === 'picker');
+    document.querySelectorAll('#countChips [data-n]').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === pk.count));
+    if (pk.count > 5 && document.activeElement !== $('customN')) $('customN').value = pk.count;
+    $('repeatSwitch').classList.toggle('on', pk.noRepeat);
+    $('repeatSub').textContent = pk.noRepeat ? 'ON: people already picked are skipped' : 'OFF: anyone can be picked every time';
+
+    const online = st.players.filter((p) => p.connected);
+    const picked = new Set(pk.pickedIds);
+    const pool = pk.noRepeat ? online.filter((p) => !picked.has(p.id)) : online;
+    const spinning = pk.spin && !pk.spin.done;
+    $('pickBtn').disabled = spinning || !pool.length;
+    $('pickBtn').textContent = spinning ? 'Picking…' : `🎲 PICK ${pk.count}!`;
+    $('poolHint').textContent = !online.length ? 'Nobody has joined yet. Have everyone scan the QR code on the TV.'
+      : `${pool.length} ${pool.length === 1 ? 'person' : 'people'} can be picked.` + (pk.noRepeat && picked.size ? ` (${picked.size} already picked)` : '') + ' Tip: press the space bar to pick.';
+
+    const r = $('result');
+    if (pk.spin && pk.spin.done) {
+      r.classList.remove('hidden');
+      $('resultLbl').textContent = pk.spin.picked.length === 1 ? 'Picked' : `Picked ${pk.spin.picked.length}`;
+      $('resultNames').innerHTML = pk.spin.picked.map((p) => `<span>${esc(p.name)}</span>`).join('');
+    } else if (spinning) {
+      r.classList.remove('hidden'); $('resultLbl').textContent = 'Picking…'; $('resultNames').innerHTML = '';
+    } else r.classList.add('hidden');
+
+    $('hist').innerHTML = pk.history.length
+      ? pk.history.slice().reverse().map((names, i) => `<div>#${pk.history.length - i}: <b>${names.map(esc).join(', ')}</b></div>`).join('')
+      : '<div style="color:var(--muted)">No picks yet</div>';
+
+    $('roomCode').textContent = st.code;
+    $('pcount').textContent = `${st.players.length} joined · ${online.length} online`;
+    const q = $('search').value.trim().toLowerCase();
+    const list = st.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => a.joinedAt - b.joinedAt);
+    $('plist').innerHTML = list.length ? list.map((p) => `
+      <div class="p ${picked.has(p.id) ? 'picked' : ''}"><div class="dot ${p.connected ? '' : 'off'}"></div>
+        <div class="pname">${esc(p.name)}${picked.has(p.id) ? ' ✓' : ''}</div>
+        <button data-kick="${p.id}" data-name="${esc(p.name)}">✕</button></div>`).join('')
+      : '<div style="color:var(--muted);padding:10px 0">No one yet. The QR code is on the TV.</div>';
+  }
+</script>
+</body>
+</html>

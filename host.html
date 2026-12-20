@@ -265,7 +265,6 @@
       </div>
       <div class="row" style="margin-bottom:8px;justify-content:space-between">
         <span class="pcount">Game code: <b id="gameCode">—</b></span>
-        <button id="newCodeBtn" style="padding:6px 10px;font-size:13px">🔄 New QR code</button>
       </div>
       <div class="row">
         <input id="search" placeholder="Search…" class="grow" />
@@ -379,9 +378,8 @@
   $('startGame').onclick = () => send('host:startGame');
   $('endGame').onclick = () => confirm('End the game and show final standings?') && send('host:endGame');
   $('newGame').onclick = () => {
-    if (!confirm('Start a new game? This clears all money and sold items.')) return;
-    const keep = confirm('Keep the same players?\n\nOK = keep players (money reset to $0)\nCancel = everyone must rejoin');
-    send('host:newGame', { keepPlayers: keep });
+    if (!confirm('Start a new game? Rounds start back at 1, and money and sold items are cleared. Everyone stays in the room with the same QR code.')) return;
+    send('host:newGame');
   };
 
   // --- Money for everyone ---
@@ -504,13 +502,16 @@
   $('search').oninput = () => renderPlayers();
   $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
   $('logoutBtn').onclick = () => {
-    if (!confirm('Log out of the host controls on this device? (All three games use the same host key.)')) return;
+    if (!confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)')) return;
     store.clear();
-    if (socket) { socket.removeAllListeners(); socket.io.opts.reconnection = false; socket.disconnect(); socket = null; }
+    const sk = socket; socket = null;
+    if (sk) {
+      sk.emit('host:closeRoom');
+      setTimeout(() => { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }, 400);
+    }
     state = null; window._askedTv = false;
-    showGate('Logged out on this device. Enter your host key to open the controls again.');
+    showGate('Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.');
   };
-  $('newCodeBtn').onclick = () => confirm('Make a new QR code? People already in the game stay in. New players will need to scan the new code on the TV.') && send('host:newCode');
 
   function render() {
     const s = state;

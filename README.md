@@ -44,9 +44,9 @@ tv.html
    - **🎛️ Host controls:** for you. The first time, create your host key (tap **👁 Show** to see what you type). Your browser remembers it after that.
 3. **Players** scan the QR code on the TV. No app needed, and Wi-Fi or cell data both work.
 
-### New QR code every game
-- Every new game gets its own game code and QR code. Old QR codes and links stop working for new players.
-- Want a fresh code mid-game? On the host controls, click **🔄 New QR code** (next to Players). People already playing stay in.
+### QR codes and game rooms
+- **New game** (Auction Night) starts rounds back at 1 and clears money and sold items. Everyone stays in the same room with the same QR code.
+- A new room and QR code are made only when you **🔒 Log out** (or if the free server restarts).
 
 ### Final results
 When you press **End game**, the TV shows a podium of whoever **won the most items**, then 2nd and 3rd. Ties go to whoever has more money left.
@@ -88,14 +88,15 @@ Only use this if you'd rather not use Render. Everyone must be on your Wi-Fi.
 4. Everyone scans the QR code on the host screen, types a nickname, and joins.
 5. Press **Start game**, then give out money under "Everyone's money", for example "Set everyone to $500".
 
-## Three games, one link
+## Four games, one link
 Open your link and you'll see **Family Game Night** with:
 - **📺 Open the TV screen:** open this on the TV once. It switches games on its own.
 - **🔨 Auction Night host controls:** the auction (needs your host key). Opening it puts the auction on the TV.
 - **🎡 Spin the Wheel host controls:** opening it puts the wheel on the TV.
 - **🅱️ Bingo host controls:** opening it puts Bingo on the TV.
+- **🎲 Random Picker host controls:** opening it puts the picker on the TV.
 
-**One host key for all three games.** Log in once on a device and all three host screens open without asking again. Each host screen has a **🔒 Log out** button. Use it when you've run the game from someone else's phone or computer. Logging out locks all three games on that device; other devices are not affected.
+**One host key for all three games.** Log in once on a device and all three host screens open without asking again. Each host screen has a **🔒 Log out** button. **Logging out closes the game room:** everyone is removed, the games reset, and the TV gets a new QR code for the next room (wheel prizes are kept). It also locks the host controls on that device.
 
 Each host screen also has a **📺 Show this game on the TV** button if you want to switch back.
 
@@ -110,6 +111,7 @@ Each host screen also has a **📺 Show this game on the TV** button if you want
 
 ## 🅱️ Bingo
 Players use their own bingo cards; you call the numbers from **🅱️ Bingo host controls**.
+- **🆕 New game** starts Bingo back at round 1.
 - **🔄 Start a new round:** puts all 75 numbers back (B 1–15, I 16–30, N 31–45, G 46–60, O 61–75) and shuffles them.
 - **How to win:** pick **5 in a Row**, **4 Corners**, **Full Card** or **Letter H**. The TV shows an example card so everyone knows what to look for.
 - **📣 Call next number** (or press the space bar): picks a random number that hasn't been called. The TV shows it big, lights it up on the 75-number board, and says it out loud ("B… 7").
@@ -118,6 +120,14 @@ Players use their own bingo cards; you call the numbers from **🅱️ Bingo hos
 - **🎉 BINGO!:** after you check the card, press it (type who won if you like). The TV plays the fanfare with confetti.
 - **↩ Oops, not a Bingo! Back to the game:** if someone called Bingo by mistake, this returns to the same game with all called numbers kept. Calling the next number does the same.
 - The TV's voice uses the browser's built-in speech. Click the TV screen once when you open it so sound is allowed.
+
+## 🎲 Random Picker
+A separate game with its **own QR code and its own list of people** (not shared with Auction Night).
+- Everyone scans the Random Picker QR code on the TV and types a nickname (10 characters plus up to 2 emoji).
+- Choose how many to pick: **1, 2, 3, 4, 5** or type any number. Then press **🎲 PICK!** (or the space bar).
+- The TV flashes through the names, then reveals who was picked with confetti. Picked phones say "🎉 You were picked!"; everyone else sees "Not this time".
+- **Don't pick the same person twice:** switch it on to skip people already picked. **Clear picks** starts over.
+- Only people who are online (green dot) can be picked. ✕ removes someone.
 
 ## The TV screen
 - **Lobby:** a big QR code plus a wall of every player's name and money, which grows as people join.

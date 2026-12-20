@@ -72,6 +72,14 @@ app.get('/wheel.js', sendPage('wheel.js'));
 app.get(['/bingo', '/bingo-host.html'], sendPage('bingo-host.html'));
 app.get('/bingo.js', sendPage('bingo.js'));
 app.get('/hostauth.js', sendPage('hostauth.js'));
+app.get(['/picker', '/picker-host.html'], sendPage('picker-host.html'));
+app.get('/pick', (req, res) => (req.query.g ? sendPage('picker-play.html')(req, res) : res.redirect('/')));
+app.get('/qr-picker.png', async (req, res) => {
+  try {
+    const png = await QRCode.toBuffer(pickerJoinUrl(), { width: 640, margin: 1 });
+    res.type('png').set('Cache-Control', 'no-store').send(png);
+  } catch (e) { res.status(500).send('QR error'); }
+});
 app.get('/api/host-status', (req, res) => res.set('Cache-Control', 'no-store').json({ hasKey: !!HOST_KEY }));
 app.get('/qr.png', async (req, res) => {
   try {
@@ -105,8 +113,120 @@ const wheel = {
 let wheelTimer = null;
 const cleanPrize = (t) => Array.from(String(t || '').replace(/\s+/g, ' ').trim()).slice(0, WHEEL_ITEM_MAX).join('').trim();
 const wheelSpinning = () => wheel.spin && !wheel.spin.done;
+function resetAuction() {
+  clearTimer();
+  game.status = 'lobby';
+  round = null;
+  roundCount = 0;
+  history = [];
+  for (const p of players.values()) { p.money = 0; p.wins = 0; }
+}
+
+// Close the game room: everyone is removed, games reset, and a new QR code is made
+function closeRoom() {
+  for (const p of players.values()) {
+    if (p.socketId) io.to(p.socketId).emit('kicked', 'The host closed this game room. Scan the new QR code on the TV to join again.');
+  }
+  players.clear();
+  byPublicId.clear();
+  resetAuction();
+  gameCode = genCode();
+  for (const p of pickerPlayers.values()) {
+    if (p.socketId) io.to(p.socketId).emit('pick:kicked', 'The host closed this game room. Scan the new QR code on the TV to join again.');
+  }
+  pickerPlayers.clear(); pickerById.clear();
+  pickerCode = genCode();
+  picker.spin = null; picker.history = []; picker.pickedIds = new Set();
+  clearTimeout(pickerTimer);
+  bingo.round = 1; bingo.bag = shuffledBag(); bingo.called = []; bingo.winner = null; bingo.callId += 1;
+  broadcast(); broadcastBingo(); broadcastWheel(); broadcastPicker();
+}
+
+// ---------------- Random Picker state (its own room, own QR code, own players) ----------------
+const PICK_MS = 4200;
+let pickerCode = genCode();
+const pickerJoinUrl = () => `${PUBLIC_URL}/pick?g=${pickerCode}`;
+const pickerPlayers = new Map(); // secret token -> { token, id, name, socketId, connected, joinedAt }
+const pickerById = new Map();
+const picker = {
+  count: 1,
+  noRepeat: false, // skip people who were already picked
+  spin: null, // { id, pool: [{id,name}], picked: [{id,name}], startedAt, duration, done }
+  history: [], // [[names]]
+  pickedIds: new Set(),
+};
+let pickerTimer = null;
+function broadcastPicker() {
+  const list = [...pickerPlayers.values()].map((p) => ({ id: p.id, name: p.name, connected: p.connected, joinedAt: p.joinedAt }));
+  io.to(['tv', 'host', 'pickplayers']).emit('pickerState', {
+    count: picker.count,
+    noRepeat: picker.noRepeat,
+    spin: picker.spin,
+    history: picker.history.slice(-12),
+    pickedIds: [...picker.pickedIds],
+    players: list,
+    code: pickerCode,
+    joinUrl: pickerJoinUrl(),
+    activeGame,
+    maxPlayers: MAX_PLAYERS,
+    serverNow: Date.now(),
+  });
+  for (const p of pickerPlayers.values()) if (p.socketId) io.to(p.socketId).emit('pick:me', { id: p.id, name: p.name });
+}
+function registerPicker(socket) {
+  const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastPicker(); };
+  socket.on('picker:showOnTv', () => setActiveGame('picker'));
+  socket.on('picker:kick', act(({ id }) => {
+    const p = pickerById.get(id);
+    if (!p) return;
+    if (p.socketId) io.to(p.socketId).emit('pick:kicked', 'You were removed by the host.');
+    pickerPlayers.delete(p.token); pickerById.delete(p.id); picker.pickedIds.delete(p.id);
+  }));
+  socket.on('picker:count', act(({ n }) => {
+    const v = Math.round(Number(n));
+    if (v >= 1 && v <= MAX_PLAYERS) picker.count = v;
+  }));
+  socket.on('picker:noRepeat', act(({ on }) => { picker.noRepeat = !!on; }));
+  socket.on('picker:clear', act(() => {
+    if (picker.spin && !picker.spin.done) return;
+    picker.history = []; picker.pickedIds = new Set(); picker.spin = null;
+  }));
+  socket.on('picker:pick', act(() => {
+    if (picker.spin && !picker.spin.done) return;
+    const online = [...pickerPlayers.values()].filter((p) => p.connected);
+    let pool = online;
+    if (picker.noRepeat) pool = online.filter((p) => !picker.pickedIds.has(p.id));
+    if (!online.length) return hostToast(socket, 'Nobody has joined yet. Have everyone scan the QR code on the TV.');
+    if (!pool.length) return hostToast(socket, 'Everyone has been picked! Press "Clear picks" to start over.');
+    const n = Math.min(picker.count, pool.length);
+    if (n < picker.count) hostToast(socket, `Only ${pool.length} ${pool.length === 1 ? 'person' : 'people'} left to pick, so picking ${n}.`);
+    const shuffled = pool.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    const picked = shuffled.slice(0, n).map((p) => ({ id: p.id, name: p.name }));
+    setActiveGame('picker');
+    picker.spin = {
+      id: crypto.randomBytes(4).toString('hex'),
+      pool: pool.map((p) => ({ id: p.id, name: p.name })),
+      picked,
+      startedAt: Date.now(),
+      duration: PICK_MS,
+      done: false,
+    };
+    fx('pickerStart');
+    clearTimeout(pickerTimer);
+    pickerTimer = setTimeout(() => {
+      if (!picker.spin) return;
+      picker.spin.done = true;
+      for (const p of picker.spin.picked) picker.pickedIds.add(p.id);
+      picker.history.push(picker.spin.picked.map((p) => p.name));
+      fx('pickerDone', { names: picker.spin.picked.map((p) => p.name) });
+      broadcastPicker();
+    }, PICK_MS);
+  }));
+}
+
 // Switch what the TV shows and tell every screen
-const GAMES = ['auction', 'wheel', 'bingo'];
+const GAMES = ['auction', 'wheel', 'bingo', 'picker'];
 function setActiveGame(g) {
   if (!GAMES.includes(g)) return;
   if (activeGame !== g) {
@@ -116,6 +236,7 @@ function setActiveGame(g) {
   broadcast();
   broadcastWheel();
   broadcastBingo();
+  broadcastPicker();
 }
 
 // ---------------- Bingo state ----------------
@@ -153,6 +274,15 @@ function broadcastBingo() {
 function registerBingo(socket) {
   const act = (fn) => (data) => { try { fn(data || {}); } catch (e) { console.error(e); } broadcastBingo(); };
   socket.on('bingo:showOnTv', () => setActiveGame('bingo'));
+  socket.on('bingo:newGame', act(() => {
+    bingo.round = 1;
+    bingo.bag = shuffledBag();
+    bingo.called = [];
+    bingo.winner = null;
+    bingo.callId += 1;
+    setActiveGame('bingo');
+    fx('bingoNew', { round: 1 });
+  }));
   socket.on('bingo:newRound', act(() => {
     bingo.round += 1;
     bingo.bag = shuffledBag();
@@ -453,6 +583,44 @@ io.on('connection', (socket) => {
     broadcast();
     broadcastWheel();
     broadcastBingo();
+    broadcastPicker();
+    return;
+  }
+
+  // ===== RANDOM PICKER PLAYER (separate from Auction Night) =====
+  if (auth.role === 'pickplayer') {
+    let pme = null;
+    socket.on('pick:join', ({ token, name, code } = {}, ack = () => {}) => {
+      if (token && pickerPlayers.has(token)) {
+        pme = pickerPlayers.get(token);
+        pme.socketId = socket.id; pme.connected = true;
+        socket.join('pickplayers');
+        ack({ ok: true, token: pme.token });
+        return broadcastPicker();
+      }
+      if (String(code || '').trim().toUpperCase() !== pickerCode) {
+        return ack({ ok: false, expired: true, error: 'This QR code is from an old game room. Scan the new code on the TV.' });
+      }
+      const n = cleanName(name);
+      if (!n) return ack({ ok: false, error: 'Pick a nickname' });
+      if (pickerPlayers.size >= MAX_PLAYERS) return ack({ ok: false, error: 'The room is full (100 people)' });
+      if ([...pickerPlayers.values()].some((p) => p.name.toLowerCase() === n.toLowerCase())) return ack({ ok: false, error: 'That nickname is taken' });
+      const t = crypto.randomBytes(16).toString('hex');
+      pme = { token: t, id: crypto.randomBytes(6).toString('hex'), name: n, socketId: socket.id, connected: true, joinedAt: Date.now() };
+      pickerPlayers.set(t, pme); pickerById.set(pme.id, pme);
+      socket.join('pickplayers');
+      ack({ ok: true, token: t });
+      fx('join', { name: n });
+      broadcastPicker();
+    });
+    socket.on('pick:leave', () => {
+      if (!pme) return;
+      pickerPlayers.delete(pme.token); pickerById.delete(pme.id); picker.pickedIds.delete(pme.id);
+      pme = null; broadcastPicker();
+    });
+    socket.on('disconnect', () => {
+      if (pme && pickerPlayers.has(pme.token) && pme.socketId === socket.id) { pme.connected = false; pme.socketId = null; broadcastPicker(); }
+    });
     return;
   }
 
@@ -475,6 +643,7 @@ io.on('connection', (socket) => {
     broadcast();
     broadcastWheel();
     broadcastBingo();
+    broadcastPicker();
 
     const on = (evt, fn) =>
       socket.on(evt, (data = {}) => {
@@ -499,35 +668,20 @@ io.on('connection', (socket) => {
       game.status = 'ended';
       fx('gameEnd');
     });
-    on('host:newGame', ({ keepPlayers }) => {
-      clearTimer();
-      game.status = 'lobby';
-      round = null;
-      roundCount = 0;
-      history = [];
-      gameCode = genCode(); // fresh QR code for the new game
-      for (const p of players.values()) p.wins = 0;
-      if (!keepPlayers) {
-        for (const p of players.values()) {
-          if (p.socketId) io.to(p.socketId).emit('kicked', 'The host started a brand-new game. Join again!');
-        }
-        players.clear();
-        byPublicId.clear();
-      } else {
-        for (const p of players.values()) p.money = 0;
-      }
+    // New game: rounds, money and sold items start over. Same room, same QR code, everyone stays.
+    on('host:newGame', () => {
+      resetAuction();
+      fx('newGame');
     });
+    // Logging out closes the room: everyone leaves and the next room gets a new QR code
+    on('host:closeRoom', () => closeRoom());
 
     // Which game is on the TV
     on('host:showGame', ({ game: g }) => setActiveGame(g));
 
     registerWheel(socket);
     registerBingo(socket);
-
-    on('host:newCode', () => {
-      gameCode = genCode();
-      hostToast(socket, 'New QR code is on the TV. Old links no longer work for new players.');
-    });
+    registerPicker(socket);
 
     // --- money ---
     on('host:setAll', ({ amount }) => {

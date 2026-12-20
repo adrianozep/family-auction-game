@@ -112,10 +112,15 @@ window.HostAuth = (() => {
     else showGate();
   }
 
+  // Logging out closes the game room (new QR code next time) and locks this device
   function logout() {
     store.clear();
-    if (socket) { socket.removeAllListeners(); socket.io.opts.reconnection = false; socket.disconnect(); socket = null; }
-    showGate('Logged out on this device. Enter your host key to open the controls again.');
+    const sk = socket; socket = null;
+    if (sk) {
+      sk.emit('host:closeRoom');
+      setTimeout(() => { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }, 400);
+    }
+    showGate('Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.');
   }
 
   return { start, logout, get socket() { return socket; } };

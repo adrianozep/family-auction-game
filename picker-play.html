@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#14112b" />
+<title>Random Picker — Family Game Night</title>
+<style>
+  :root { --bg: #14112b; --card: #221d45; --line: #3a3370; --text: #f5f3ff; --muted: #a59fd6; --gold: #ffc93c; --green: #2ee59d;
+    --red: #ff5c7a; --teal: #39d0b5; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  .hidden { display: none !important; }
+  #join { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px; gap: 18px; }
+  .logo { font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: -1px; }
+  .logo span { color: var(--teal); }
+  .sub { color: var(--muted); margin-top: -8px; }
+  input { width: 100%; font-size: 24px; padding: 16px 18px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
+    color: var(--text); outline: none; text-align: center; font-weight: 700; }
+  input:focus { border-color: var(--teal); }
+  .count { text-align: right; color: var(--muted); font-size: 13px; margin-top: -10px; }
+  .btn { width: 100%; font-size: 22px; font-weight: 800; padding: 18px; border-radius: 16px; border: 0; background: var(--teal); color: #062521; }
+  .btn:disabled { opacity: .45; }
+  .err { color: var(--red); min-height: 22px; text-align: center; font-weight: 600; }
+  #game { flex: 1; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .nick { font-weight: 800; font-size: 18px; }
+  .leave { background: none; border: 0; color: var(--muted); font-size: 13px; text-decoration: underline; }
+  #stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; text-align: center; gap: 14px; }
+  .big { font-size: 74px; line-height: 1; }
+  .msg { font-size: 26px; font-weight: 800; }
+  .muted { color: var(--muted); font-size: 17px; }
+  .picked { background: rgba(57,208,181,.15); border: 3px solid var(--teal); border-radius: 22px; padding: 26px 20px; width: 100%; max-width: 420px; }
+  .picked .msg { color: var(--teal); font-size: 34px; }
+  .pulse { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .dice { animation: roll .5s linear infinite; display: inline-block; }
+  @keyframes roll { to { transform: rotate(360deg); } }
+  #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--red); color: white; text-align: center; font-size: 13px; padding: 4px; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div id="conn" class="hidden">Reconnecting…</div>
+  <section id="join">
+    <div class="logo">🎲 Random<br><span>Picker</span></div>
+    <div class="sub">Family Game Night</div>
+    <input id="nameInput" maxlength="60" placeholder="Nickname" autocomplete="off" autocapitalize="words" />
+    <div class="count" id="nameCountBox">Characters <span id="nameCount">0</span>/10 · Emoji <span id="emojiCount">0</span>/2</div>
+    <button class="btn" id="joinBtn">Join</button>
+    <div class="err" id="joinErr"></div>
+  </section>
+  <section id="game" class="hidden">
+    <header><div class="nick" id="nick"></div><button class="leave" id="leaveBtn">Leave</button></header>
+    <div id="stage"></div>
+  </section>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TOKEN_KEY = 'pickerToken';
+  let token = null; try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+  const saveToken = (t) => { token = t; try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+  let me = null, ps = null, lastSpin = null;
+
+  // Nickname rules: up to 10 regular characters (letters incl. accents, numbers, spaces, - ' .)
+  // PLUS up to 2 emoji. Each emoji counts once, even combined ones like 👨‍👩‍👧 or 👍🏽.
+  const NICK_TEXT_MAX = 10, NICK_EMOJI_MAX = 2;
+  function splitGraphemes(v) {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(v), (x) => x.segment);
+    }
+    return Array.from(v);
+  }
+  const isEmoji = (g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(g);
+  const isText = (g) => /^[\p{L}\p{M}\p{N} .'\-]+$/u.test(g);
+  function nickParts(v) {
+    let text = 0, emoji = 0, out = '', dropped = null;
+    for (const g of splitGraphemes(String(v || '').replace(/\s+/g, ' '))) {
+      if (isEmoji(g)) {
+        if (emoji < NICK_EMOJI_MAX) { out += g; emoji++; } else dropped = dropped || 'emoji';
+      } else if (isText(g)) {
+        if (g === ' ' && (out === '' || out.endsWith(' '))) continue;
+        if (text < NICK_TEXT_MAX) { out += g; text++; } else dropped = dropped || 'text';
+      } else dropped = dropped || 'symbol';
+    }
+    return { value: out, text, emoji, dropped };
+  }
+
+  const cleanNick = (v) => nickParts(v).value;
+  $('nameInput').addEventListener('input', (e) => {
+    const inp = e.target, r = nickParts(inp.value);
+    if (r.value !== inp.value) inp.value = r.value;
+    const msgs = { text: '10 characters max (plus 2 emoji)', emoji: '2 emoji max', symbol: 'Only letters, numbers, spaces and emoji' };
+    $('joinErr').textContent = r.dropped ? msgs[r.dropped] : '';
+    $('nameCount').textContent = r.text; $('emojiCount').textContent = r.emoji;
+    $('nameCountBox').style.color = r.text >= NICK_TEXT_MAX || r.emoji >= NICK_EMOJI_MAX ? 'var(--gold)' : '';
+  });
+  $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+  $('joinBtn').onclick = join;
+
+  const socket = io({ auth: { role: 'pickplayer' } });
+  socket.on('connect', () => {
+    $('conn').classList.add('hidden');
+    if (token) socket.emit('pick:join', { token }, (res) => { if (!res.ok) { saveToken(null); showJoin(); } });
+  });
+  socket.on('disconnect', () => $('conn').classList.remove('hidden'));
+  function showJoin(msg) { me = null; $('game').classList.add('hidden'); $('join').classList.remove('hidden'); $('joinErr').textContent = msg || ''; }
+  function join() {
+    const name = cleanNick($('nameInput').value).trim();
+    if (!name) return ($('joinErr').textContent = 'Pick a nickname');
+    $('joinBtn').disabled = true;
+    const code = new URLSearchParams(location.search).get('g') || '';
+    socket.emit('pick:join', { name, code }, (res) => {
+      $('joinBtn').disabled = false;
+      if (!res.ok) return ($('joinErr').textContent = res.error);
+      saveToken(res.token);
+    });
+  }
+  $('leaveBtn').onclick = () => { if (confirm('Leave the Random Picker?')) { socket.emit('pick:leave'); saveToken(null); showJoin(); } };
+  socket.on('pick:kicked', (msg) => { saveToken(null); showJoin(msg); });
+  socket.on('pick:me', (m) => { me = m; $('join').classList.add('hidden'); $('game').classList.remove('hidden'); $('nick').textContent = m.name; render(); });
+  socket.on('pickerState', (s) => { ps = s; render(); });
+
+  function render() {
+    if (!me || !ps) return;
+    const st = $('stage'), sp = ps.spin;
+    if (sp && !sp.done) {
+      st.innerHTML = `<div class="big"><span class="dice">🎲</span></div><div class="msg pulse">Picking…</div><div class="muted">Watch the TV!</div>`;
+      return;
+    }
+    if (sp && sp.done) {
+      const mine = sp.picked.some((p) => p.id === me.id);
+      if (mine && lastSpin !== sp.id && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 240]);
+      lastSpin = sp.id;
+      st.innerHTML = mine
+        ? `<div class="picked"><div class="big">🎉</div><div class="msg">You were picked!</div></div>`
+        : `<div class="big">🙂</div><div class="msg">Not this time</div><div class="muted">Picked: ${sp.picked.map((p) => esc(p.name)).join(', ')}</div>`;
+      return;
+    }
+    st.innerHTML = `<div class="big">🎲</div><div class="msg">You're in!</div><div class="muted">Wait for the host to pick. Keep this page open.</div>`;
+  }
+</script>
+</body>
+</html>

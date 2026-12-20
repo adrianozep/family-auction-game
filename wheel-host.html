@@ -168,7 +168,7 @@
       });
     },
   });
-  $('logoutBtn').onclick = () => confirm('Log out of the host controls on this device? (All three games use the same host key.)') && HostAuth.logout();
+  $('logoutBtn').onclick = () => confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)') && HostAuth.logout();
 
   // Sounds play on the TV. The host screen stays quiet unless you turn its sound on
   // (handy when the TV is on another device, or no TV at all).

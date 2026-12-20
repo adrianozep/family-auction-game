@@ -120,6 +120,24 @@
   .brand .gameTag { color: #1a1530; }
   .brand .gameTag.wheel { color: #1a1240; }
   .brand .gameTag.bingo { color: #2b0a1c; }
+  .gameTag.picker { background: #39d0b5; color: #062521; }
+  .brand .gameTag.picker { color: #062521; }
+
+  /* Random Picker */
+  .pickermode { grid-template-columns: 40% 1fr; }
+  .pickStage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2vh; }
+  .pickStage .qrBox { background: white; border-radius: 2vh; padding: 1.4vh; width: min(26vw, 46vh); aspect-ratio: 1; }
+  .pickStage .qrBox img { width: 100%; height: 100%; display: block; }
+  .pickStage .scan { font-size: 4.6vh; font-weight: 900; }
+  .pickStage .code { font-size: 2.6vh; color: var(--muted); } .pickStage .code b { color: #39d0b5; }
+  .pickStage .rolling { font-size: 8vh; font-weight: 900; color: #39d0b5; min-height: 10vh; }
+  .pickStage .lbl { font-size: 3vh; letter-spacing: .6vh; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+  .pickedNames { display: flex; flex-direction: column; gap: 1.6vh; align-items: center; width: 100%; }
+  .pickedNames div { background: #39d0b5; color: #062521; font-weight: 900; border-radius: 2vh; padding: 1.2vh 3vw; animation: slam .55s both;
+    box-shadow: 0 0 4vh rgba(57,208,181,.55); max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip.picked { background: #39d0b5; color: #062521; border-color: #39d0b5; box-shadow: 0 0 2.5vh rgba(57,208,181,.8); transform: scale(1.04); z-index: 2; }
+  .chip.flash { background: #ffc93c; color: #1a1530; border-color: #ffc93c; transform: scale(1.06); }
+
   /* Bingo */
   .bingomode { grid-template-columns: 34% 1fr; }
   .bingoRight { display: flex; flex-direction: column; gap: 2.5vh; min-height: 0; }
@@ -286,6 +304,12 @@
     curGame = w.activeGame;
     renderAll();
   });
+  let pk = null, pickAnim = null, pickAnimId = null, lastPickJoinCount = 0;
+  socket.on('pickerState', (p) => {
+    pk = p; clockOffset = p.serverNow - Date.now();
+    curGame = p.activeGame;
+    renderAll();
+  });
   let bs = null, stopPattern = null, patKey = null, lastCallId = null;
   socket.on('bingoState', (b) => {
     bs = b; clockOffset = b.serverNow - Date.now();
@@ -299,8 +323,10 @@
   }
   function renderAll() {
     if (curGame !== 'bingo') leaveBingo();
+    if (curGame !== 'picker' && pickAnim) { clearTimeout(pickAnim); pickAnim = null; pickAnimId = null; }
     if (curGame === 'wheel') renderWheelView();
     else if (curGame === 'bingo') renderBingoView();
+    else if (curGame === 'picker') renderPickerView();
     else if (state) render();
   }
 
@@ -310,6 +336,8 @@
         $('flash').className = 'hidden';
         SFX.play('raise');
         break;
+      case 'pickerStart': SFX.play('wheelStart'); break;
+      case 'pickerDone': SFX.play('wheelWin'); setTimeout(confetti, 150); break;
       case 'bingoCall':
         SFX.play('bingoBall');
         setTimeout(() => Bingo.say(f.n, f.repeat), 450);
@@ -499,6 +527,82 @@
       Wheel.draw(cv, ws.items, ws.restAngle);
     }
   }
+  function renderPickerView() {
+    if (!pk) return;
+    if (stopWheel) { stopWheel(); stopWheel = null; wheelAnimId = null; }
+    $('gameTag').textContent = '🎲 Random Picker'; $('gameTag').className = 'gameTag picker';
+    // the bar shows the PICKER's own QR code (separate from Auction Night)
+    const qrSrc = '/qr-picker.png?g=' + pk.code;
+    if ($('qrMini').getAttribute('src') !== qrSrc) $('qrMini').src = qrSrc;
+    $('joinUrlMini').textContent = pk.code;
+    if (view !== 'picker') {
+      view = 'picker'; lastPrice = null;
+      const b = $('body');
+      b.className = 'body pickermode';
+      b.innerHTML = `
+        <div class="panel"><div class="pickStage" id="pickStage"></div></div>
+        <div class="panel"><div class="panelTitle"><span>In the Random Picker</span><b id="pcountTv"></b></div><div class="wall" id="pwall"></div></div>`;
+      pickAnimId = null;
+    }
+    const sp = pk.spin, spinning = sp && !sp.done;
+    const stage = $('pickStage');
+    // mini QR in the bar unless the big QR is already on screen
+    const bigQr = !sp;
+    $('miniQr').classList.toggle('hidden', bigQr); $('joinMini').classList.toggle('hidden', bigQr);
+    $('pcountTv').textContent = pk.players.length;
+
+    if (!sp) {
+      stage.innerHTML = `<div class="scan">Scan to join!</div>
+        <div class="qrBox"><img src="${qrSrc}" alt="QR code" /></div>
+        <div class="code">Room code <b>${esc(pk.code)}</b></div>
+        <div class="waiting">${pk.players.length ? 'Waiting for the host to pick…' : 'Type your nickname on your phone'}</div>`;
+    } else if (spinning) {
+      if (pickAnimId !== sp.id) {
+        pickAnimId = sp.id;
+        stage.innerHTML = `<div class="lbl">🎲 Picking…</div><div class="rolling" id="rolling"></div>`;
+        runPickAnimation(sp);
+      }
+    } else if (stage.dataset.done !== sp.id) {
+      stage.dataset.done = sp.id;
+      if (pickAnim) { clearTimeout(pickAnim); pickAnim = null; }
+      const n = sp.picked.length;
+      const fs = n === 1 ? 12 : n <= 2 ? 9 : n <= 4 ? 6.5 : n <= 6 ? 5 : 3.6;
+      stage.innerHTML = `<div class="lbl">🎉 ${n === 1 ? 'Picked!' : `${n} people picked!`}</div>
+        <div class="pickedNames">${sp.picked.map((p, i) => `<div style="font-size:${fs}vh;animation-delay:${i * 0.18}s">${esc(p.name)}</div>`).join('')}</div>`;
+    }
+    renderPickerWall();
+  }
+
+  function renderPickerWall(flashId) {
+    const wall = $('pwall'); if (!wall || !pk) return;
+    const list = pk.players.slice().sort((a, b) => a.joinedAt - b.joinedAt);
+    if (!list.length) { wall.style.gridTemplateColumns = '1fr'; wall.innerHTML = `<div class="waiting" style="text-align:center;margin-top:4vh">No one yet. Scan the code!</div>`; return; }
+    fitWall(wall, list.length);
+    const sp = pk.spin;
+    const picked = new Set(sp && sp.done ? sp.picked.map((p) => p.id) : []);
+    wall.innerHTML = list.map((p) => `<div class="chip ${picked.has(p.id) ? 'picked' : ''} ${p.id === flashId ? 'flash' : ''} ${p.connected ? '' : 'off'}">
+      <div class="n">${esc(p.name)}</div></div>`).join('');
+  }
+
+  // Flash through names, slowing down, then reveal (the server already chose)
+  function runPickAnimation(sp) {
+    const pool = sp.pool.length ? sp.pool : sp.picked;
+    const end = sp.startedAt + sp.duration;
+    const step = () => {
+      if (!pk || !pk.spin || pk.spin.id !== sp.id || view !== 'picker') return;
+      const now = Date.now() + clockOffset;
+      const left = end - now;
+      if (left <= 0) { pickAnim = null; return; }
+      const p = pool[Math.floor(Math.random() * pool.length)];
+      const el = document.getElementById('rolling'); if (el) el.textContent = p.name;
+      renderPickerWall(p.id);
+      SFX.play('wheelTick');
+      const progress = 1 - left / sp.duration;
+      pickAnim = setTimeout(step, 60 + progress * progress * 380);
+    };
+    step();
+  }
+
   function renderBingoView() {
     if (!bs) return;
     if (stopWheel) { stopWheel(); stopWheel = null; wheelAnimId = null; }
@@ -559,6 +663,7 @@
     } else w.classList.add('hidden');
   }
 
+  window.addEventListener('resize', () => { if (view === 'picker') renderPickerWall(); });
   window.addEventListener('resize', () => { if (view === 'wheel' && !(ws && ws.spin && !ws.spin.done)) renderWheelView(); });
 
   function buildLayout() {
@@ -657,9 +762,18 @@
     else list.sort((a, b) => a.joinedAt - b.joinedAt);
     if (!list.length) { wall.style.gridTemplateColumns = '1fr'; wall.innerHTML = `<div class="waiting" style="text-align:center;margin-top:4vh">No one yet — scan the code!</div>`; return; }
 
-    // Fit every name in the panel
+    fitWall(wall, list.length);
+    wall.innerHTML = list.map((p, i) => `
+      <div class="chip ${p.id === leadId ? 'lead' : ''} ${p.connected ? '' : 'off'} ${freshIds.has(p.id) ? 'new' : ''} ${view === 'ended' && i === 0 ? 'top1' : ''}">
+        <div class="n">${view === 'ended' ? (i + 1) + '. ' : ''}${esc(p.name)}</div>
+        <div class="m">${view === 'ended' ? `${p.wins} won · ` : ''}${fmt(p.money)}</div>
+      </div>`).join('');
+  }
+
+  // Size the name tiles so every player fits in the panel, however many join
+  function fitWall(wall, n) {
     const pad = parseFloat(getComputedStyle(wall).paddingTop) || 0;
-    const W = wall.clientWidth - pad * 2, H = wall.clientHeight - pad * 2, n = list.length, gap = window.innerHeight * 0.008;
+    const W = wall.clientWidth - pad * 2, H = wall.clientHeight - pad * 2, gap = window.innerHeight * 0.008;
     let cols = Math.max(1, Math.ceil(Math.sqrt((n * W) / (H * 2.6))));
     let rows = Math.ceil(n / cols);
     while ((H - gap * (rows - 1)) / rows < 28 && cols < 14) { cols++; rows = Math.ceil(n / cols); }
@@ -669,11 +783,6 @@
     wall.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
     wall.style.gridAutoRows = `${cellH}px`;
     wall.style.fontSize = `${font}px`;
-    wall.innerHTML = list.map((p, i) => `
-      <div class="chip ${p.id === leadId ? 'lead' : ''} ${p.connected ? '' : 'off'} ${freshIds.has(p.id) ? 'new' : ''} ${view === 'ended' && i === 0 ? 'top1' : ''}">
-        <div class="n">${view === 'ended' ? (i + 1) + '. ' : ''}${esc(p.name)}</div>
-        <div class="m">${view === 'ended' ? `${p.wins} won · ` : ''}${fmt(p.money)}</div>
-      </div>`).join('');
   }
 
   // Most items won first; ties go to whoever has more money left
