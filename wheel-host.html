@@ -68,6 +68,7 @@
   .spinBtn { width: 100%; max-width: 520px; font-size: 26px; padding: 18px; margin-top: 14px; border-radius: 16px; }
   .result { margin: 12px auto 0; max-width: 520px; padding: 14px; border-radius: 14px; background: rgba(255,201,60,.15); border: 2px solid var(--gold);
     font-size: 20px; font-weight: 800; }
+  .backBtn { width: 100%; max-width: 520px; margin: 8px auto 0; display: block; font-size: 17px; padding: 12px; }
   .result small { display: block; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 4px; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
   /* Prizes won: one prize per row, filling the column; the text size adjusts to fit (see fitWins) */
@@ -107,7 +108,7 @@
     .center { justify-content: center; align-items: center; }
     .center > * { flex-shrink: 0; }
     .center .wheelWrap { flex: 1 1 0; min-height: 0; width: auto; max-width: 100%; aspect-ratio: 1; }
-    .center .row, .spinBtn, .center .result { width: 100%; max-width: 640px; }
+    .center .row, .spinBtn, .center .result, .backBtn { width: 100%; max-width: 640px; }
     .spinBtn { font-size: clamp(22px, 3.4vh, 38px); padding: clamp(12px, 2.2vh, 26px); }
     @media (max-height: 820px) { .top { padding: 8px 18px; } main { padding: 10px; gap: 10px; } .card { padding: 12px; } }
   }
@@ -169,6 +170,7 @@
       </div>
       <button class="purple spinBtn" id="spinBtn">🎡 SPIN!</button>
       <div class="result hidden" id="result"></div>
+      <button class="hidden backBtn" id="backBtn">🎡 Back to the wheel</button>
       <div class="hint">The prize that wins is taken off the wheel automatically.</div>
     </div>
 
@@ -256,6 +258,8 @@
     addPrizes(saved);
   };
   $('showOnTv').onclick = () => socket.emit('wheel:showOnTv');
+  // Close the result (here and on the TV) and show the wheel, ready for the next spin
+  $('backBtn').onclick = () => socket.emit('wheel:dismiss');
   document.querySelector('.specials').addEventListener('click', (e) => {
     if (!ws) return;
     const c = e.target.closest('[data-sp]'), w = e.target.closest('[data-sw]');
@@ -337,6 +341,7 @@
         ? `🦹 Steal a prize!<small>${who ? who + ' steals' : 'Steal'} a prize someone has already won.</small>`
         : `🎁 The wheel landed on: ${esc(ws.spin.prize)}<small>${who ? who + ' wins this prize. ' : ''}It's been taken off the wheel. Spin again whenever you're ready.</small>`;
     } else r.classList.add('hidden');
+    $('backBtn').classList.toggle('hidden', !(ws.spin && ws.spin.done));
 
     $('wins').innerHTML = ws.results.length
       ? ws.results.slice().reverse().map((w) => `<div class="w"><b>🎁 ${esc(w.text)}</b>${w.who ? `<span>${esc(w.who)}</span>` : ''}</div>`).join('')
