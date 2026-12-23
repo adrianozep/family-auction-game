@@ -1013,6 +1013,17 @@ io.on('connection', (socket) => {
       if (!p || a === null || a === 0) return;
       p.money = Math.max(0, p.money + a);
     });
+    // Checked players: give, take or set the same amount for all of them at once
+    on('host:moneyMany', ({ ids, amount, mode }) => {
+      const a = toInt(amount);
+      const list = (Array.isArray(ids) ? ids : []).map((id) => byPublicId.get(id)).filter(Boolean);
+      if (!list.length) return hostToast(socket, 'Check at least one player first');
+      if (a === null || a < 0 || (mode !== 'set' && a === 0)) return hostToast(socket, 'Enter a valid amount');
+      for (const p of list) p.money = mode === 'set' ? a : Math.max(0, p.money + (mode === 'sub' ? -a : a));
+      const who = `${list.length} player${list.length === 1 ? '' : 's'}`;
+      hostToast(socket, mode === 'set' ? `Set ${who} to $${a}` : mode === 'sub' ? `Took $${a} from ${who}` : `Gave $${a} to ${who}`);
+      fx('money');
+    });
     on('host:setMoney', ({ id, amount }) => {
       const p = byPublicId.get(id);
       const a = toInt(amount);

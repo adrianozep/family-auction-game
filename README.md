@@ -214,3 +214,6 @@ After a spin lands, the TV shows the result until you press **🎡 Back to the w
 **🔒 Log out** on any host screen logs out every host screen that's open, on this device and others, and clears the saved key. Next time, enter your host key again.
 
 **🗑 Remove everyone** (Auction Night, next to Players; Random Picker, next to Pause all / Unpause all) clears every name but keeps the same QR code, so people can scan and join again. In Auction Night, end or cancel the round first.
+
+### Give or take money from several players at once (Auction Night)
+Check the box next to each player (or tap their name), or use **Select all**. Type the amount in the box next to Search, then press **+ Give**, **− Take** or **= Set** to change everyone checked at once. They stay checked so you can repeat it; **Uncheck** clears them. Select all checks everyone shown, so search first to check a group (for example everyone with "Tía").

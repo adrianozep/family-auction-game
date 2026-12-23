@@ -76,11 +76,20 @@
   label.small { font-size: 12px; color: var(--muted); display: block; text-align: left; margin-bottom: 4px; }
 
   .plist { max-height: 62vh; overflow: auto; margin-top: 10px; }
-  .p { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; padding: 8px 4px;
+  .p.sel { background: rgba(179,136,255,.14); }
+  .p .ck, .selBar .ck { width: 20px; height: 20px; accent-color: var(--purple, #b388ff); cursor: pointer; margin: 0; }
+  .selBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; border-radius: 12px;
+    background: #1b1740; border: 1px solid var(--line); font-size: 14px; }
+  .selBar label { display: flex; align-items: center; gap: 8px; font-weight: 800; cursor: pointer; }
+  .selBar .selN { color: var(--muted); font-weight: 700; }
+  .selBar .selBtns { display: flex; gap: 6px; margin-left: auto; }
+  .selBar .selBtns button { padding: 6px 12px; }
+  .selBar.none .selBtns button { opacity: .45; pointer-events: none; }
+  .p { display: grid; grid-template-columns: 22px 10px 1fr auto auto; gap: 8px; align-items: center; padding: 8px 4px;
     border-bottom: 1px solid var(--line); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
   .dot.off { background: #666; }
-  .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .pmoney { font-weight: 800; color: var(--green); min-width: 70px; text-align: right; }
   .pact { display: flex; gap: 4px; }
   .pact button { padding: 6px 8px; font-size: 13px; }
@@ -278,6 +287,17 @@
       </div>
       <div style="font-size:12px;color:var(--muted);margin-top:6px">
         + gives, − takes, = sets the player to the amount in the box. ✕ removes the player.
+        Check several players to give, take or set money for all of them at once.
+      </div>
+      <div class="selBar none" id="selBar">
+        <label><input type="checkbox" class="ck" id="selAll" /> Select all</label>
+        <span class="selN" id="selN">0 checked</span>
+        <span class="selBtns">
+          <button class="green" data-many="add" title="Give the amount in the box to every checked player">+ Give</button>
+          <button class="red" data-many="sub" title="Take the amount in the box from every checked player">− Take</button>
+          <button data-many="set" title="Set every checked player to the amount in the box">= Set</button>
+          <button data-many="clear" title="Uncheck everyone">Uncheck</button>
+        </span>
       </div>
       <div class="plist" id="plist"></div>
     </div>
@@ -498,6 +518,40 @@
     if (e.key.toLowerCase() === 's') send('host:sold');
   });
 
+  // --- Checked players (multi-select) ---
+  const selected = new Set();
+  const shownIds = () => [...$('plist').querySelectorAll('.p[data-pid]')].map((d) => d.dataset.pid);
+  function updateSelBar() {
+    const shown = shownIds();
+    const n = selected.size;
+    $('selN').textContent = `${n} checked`;
+    $('selBar').classList.toggle('none', !n);
+    $('selAll').checked = shown.length > 0 && shown.every((id) => selected.has(id));
+    $('selAll').indeterminate = !$('selAll').checked && shown.some((id) => selected.has(id));
+  }
+  $('plist').addEventListener('change', (e) => {
+    const c = e.target.closest('input.ck'); if (!c) return;
+    if (c.checked) selected.add(c.dataset.id); else selected.delete(c.dataset.id);
+    c.closest('.p').classList.toggle('sel', c.checked);
+    updateSelBar();
+  });
+  // tapping a player's name also checks them
+  $('plist').addEventListener('click', (e) => {
+    const nm = e.target.closest('.pname'); if (!nm) return;
+    const c = nm.closest('.p').querySelector('input.ck'); c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  $('selAll').onchange = () => {
+    for (const id of shownIds()) { if ($('selAll').checked) selected.add(id); else selected.delete(id); }
+    renderPlayers();
+  };
+  $('selBar').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-many]'); if (!b) return;
+    if (b.dataset.many === 'clear') { selected.clear(); renderPlayers(); return; }
+    const amt = num('indAmt');
+    if (amt === null || amt < 0) return toast('Enter an amount in the box at top');
+    send('host:moneyMany', { ids: [...selected], amount: amt, mode: b.dataset.many });
+  });
+
   // --- Individual players ---
   $('plist').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -593,8 +647,11 @@
     const leaderId = state.round && state.round.leader && state.round.state !== 'sold' ? state.round.leader.id : null;
     const list = state.players.filter((p) => !q || p.name.toLowerCase().includes(q)).sort((a, b) => b.money - a.money || a.name.localeCompare(b.name));
     const bidOpen = state.status === 'running' && state.round && state.round.state === 'open';
+    const ids = new Set(state.players.map((p) => p.id));
+    for (const id of [...selected]) if (!ids.has(id)) selected.delete(id); // removed players drop out
     $('plist').innerHTML = list.length ? list.map((p) => `
-      <div class="p ${p.id === leaderId ? 'leader' : ''}">
+      <div class="p ${p.id === leaderId ? 'leader' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-pid="${p.id}">
+        <input type="checkbox" class="ck" data-id="${p.id}" ${selected.has(p.id) ? 'checked' : ''} aria-label="Check ${esc(p.name)}" />
         <div class="dot ${p.connected ? '' : 'off'}" title="${p.connected ? 'Online' : 'Offline'}"></div>
         <div class="pname">${esc(p.name)}${p.manual ? ' <span title="No phone: use 🔨 Bid to bid for them">📵</span>' : ''}</div>
         <div class="pmoney">${fmt(p.money)}</div>
@@ -606,6 +663,7 @@
           <button data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}" title="Remove">✕</button>
         </div>
       </div>`).join('') : '<div style="color:var(--muted);padding:10px 0">No players yet — have everyone scan the QR code.</div>';
+    updateSelBar();
   }
 </script>
 </body>
