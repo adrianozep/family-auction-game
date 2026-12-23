@@ -100,6 +100,8 @@ const byPublicId = new Map(); // public id -> player
 let game = { status: 'lobby' }; // lobby | running | ended
 // Host switch: may the player who is winning bid again after a raise? (off by default)
 let leaderCanRebid = false;
+// Fair play rules (host only: phones and the TV never show who is blocked)
+const fair = { lastWinner: false, limitOn: false, limit: 2 };
 // Which game the TV shows: 'auction' or 'wheel'. Opening a game's host controls switches it.
 let activeGame = 'home'; // the TV starts on the Family Game Night welcome screen
 
@@ -147,7 +149,22 @@ function resetAuction() {
   round = null;
   roundCount = 0;
   history = [];
-  for (const p of players.values()) { p.money = 0; p.wins = 0; }
+  for (const p of players.values()) { p.money = 0; p.wins = 0; p.blockRound = 0; }
+}
+
+// The round a block applies to: the one being played, or the next one if none is running
+const upcomingRound = () => (isLive() ? round.number : roundCount + 1);
+function prevWinnerId() {
+  const n = upcomingRound() - 1;
+  const h = [...history].reverse().find((x) => x.number === n);
+  return h ? h.winnerId : null;
+}
+// Why this player can't win the current/next round (null = they can)
+function blockReason(p) {
+  if (p.blockRound && p.blockRound === upcomingRound()) return 'Blocked by you';
+  if (fair.lastWinner && prevWinnerId() === p.id) return 'Won last round';
+  if (fair.limitOn && (p.wins || 0) >= fair.limit) return `Already won ${p.wins}`;
+  return null;
 }
 
 // Close the game room: everyone is removed, games reset, and a new QR code is made
@@ -683,6 +700,9 @@ function tryBid(p, amount) {
   if (toInt(amount) !== round.current) return { ok: false, error: 'The price just changed — check the new amount' };
   if (round.leader && round.leader.id === p.id && !leaderCanRebid) return { ok: false, error: `${p.name} is already winning` };
   if (p.money < round.current) return { ok: false, error: `${p.name} doesn't have enough 💰 to bid $${round.current}` };
+  const why = blockReason(p);
+  // Blocked: the phone just sees an ordinary "didn't go through" (it never says they're blocked)
+  if (why) return { ok: false, error: "Bid didn't go through — try again", hostError: `🚫 ${p.name} can't win this round (${why})` };
   round.leader = { id: p.id, name: p.name, amount: round.current };
   round.state = 'locked';
   fx('lock', { name: p.name, amount: round.current });
@@ -754,7 +774,13 @@ function broadcast() {
       serverNow: Date.now(),
       gameCode,
     };
-    io.to(['host', 'tv']).emit('hostState', { ...base, players: list, joinUrl: joinUrl(), maxPlayers: MAX_PLAYERS });
+    io.to('tv').emit('hostState', { ...base, players: list, joinUrl: joinUrl(), maxPlayers: MAX_PLAYERS });
+    // only host screens learn who is blocked
+    const hostList = list.map((p) => {
+      const full = byPublicId.get(p.id);
+      return { ...p, blocked: full ? blockReason(full) : null, blockedByHost: !!(full && full.blockRound && full.blockRound === upcomingRound()) };
+    });
+    io.to('host').emit('hostState', { ...base, players: hostList, fair, joinUrl: joinUrl(), maxPlayers: MAX_PLAYERS });
 
     const standings =
       game.status === 'ended'
@@ -1048,7 +1074,7 @@ io.on('connection', (socket) => {
       const p = byPublicId.get(id);
       if (!p || !round) return;
       const res = tryBid(p, round.current);
-      if (!res.ok) hostToast(socket, res.error);
+      if (!res.ok) hostToast(socket, res.hostError || res.error);
     });
     on('host:kick', ({ id }) => {
       const p = byPublicId.get(id);
@@ -1172,6 +1198,19 @@ io.on('connection', (socket) => {
       round.undo = null;
       fx('undoEnd');
       hostToast(socket, `Back to round ${round.number}. Keep going!`);
+    });
+    on('host:block', ({ id, on }) => {
+      const p = byPublicId.get(id);
+      if (!p) return;
+      p.blockRound = on ? upcomingRound() : 0;
+      if (on && round && isLive() && round.leader && round.leader.id === p.id && round.state === 'locked') {
+        hostToast(socket, `${p.name} is winning right now: raise the bid or cancel the round so they don't win it`);
+      }
+    });
+    on('host:fair', ({ lastWinner, limitOn, limit }) => {
+      if (lastWinner !== undefined) fair.lastWinner = !!lastWinner;
+      if (limitOn !== undefined) fair.limitOn = !!limitOn;
+      if (limit !== undefined) { const n = toInt(limit); if (n >= 1 && n <= 20) fair.limit = n; }
     });
     on('host:setRebid', ({ allow }) => {
       leaderCanRebid = !!allow;

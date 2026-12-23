@@ -115,6 +115,10 @@
     background: #17133a; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0 4px; cursor: pointer; }
   .switchRow .lbl { font-weight: 700; }
   .switchRow .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .fairRow { margin-top: 8px; cursor: pointer; }
+  .p.blocked .pname { color: #ff9db0; }
+  .blk { display: block; font-size: 11.5px; font-weight: 700; color: #ff9db0; white-space: normal; line-height: 1.25; }
+  .pact button.blockOn { background: #ff5c7a; color: #fff; }
   .switch { position: relative; width: 56px; height: 30px; flex: none; border-radius: 99px; background: #3d3a5c; transition: background .2s; }
   .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: white; transition: left .2s; }
   .switch.on { background: var(--green); }
@@ -208,6 +212,23 @@
           <input id="customTimer" placeholder="Custom: 2:30 or 45" style="width:100%" />
         </div>
         <button class="green" id="startRound" style="width:100%;margin-top:12px;font-size:20px;padding:14px">▶ Start round</button>
+      </div>
+      <div class="card">
+        <h3>⚖️ Fair play rules</h3>
+        <div class="switchRow fairRow" id="fairLastRow" role="switch" aria-checked="false" tabindex="0">
+          <div><div class="lbl">Last winner sits out</div>
+            <div class="sub">Whoever won the last round can't win the next one</div></div>
+          <div class="switch" id="fairLastSw"></div>
+        </div>
+        <div class="switchRow fairRow" id="fairLimitRow" role="switch" aria-checked="false" tabindex="0">
+          <div><div class="lbl">Limit wins per person</div>
+            <div class="sub">Once someone wins this many, they can't win again</div></div>
+          <div class="switch" id="fairLimitSw"></div>
+        </div>
+        <div class="chips" id="limitChips" style="margin-top:6px">
+          <button data-lim="1">1 win</button><button data-lim="2">2 wins</button><button data-lim="3">3 wins</button><button data-lim="4">4 wins</button><button data-lim="5">5 wins</button>
+        </div>
+        <div class="small" style="color:var(--muted);font-size:12px;margin-top:8px">🤫 Only you see this. Blocked players' phones look normal: if they tap BID it just says "Bid didn't go through, try again". The TV never shows it. Use <b>🚫</b> next to a player to block them for one round.</div>
       </div>
 
     </div>
@@ -505,6 +526,12 @@
       : `Go back to round ${r.number} and keep bidding?`;
     if (confirm(msg)) send('host:undoEnd');
   };
+  // Fair play rules
+  const fairToggle = (key) => state && state.fair && send('host:fair', { [key]: !state.fair[key] });
+  $('fairLastRow').onclick = () => fairToggle('lastWinner');
+  $('fairLimitRow').onclick = () => fairToggle('limitOn');
+  for (const id of ['fairLastRow', 'fairLimitRow']) $(id).onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $(id).click(); } };
+  $('limitChips').onclick = (e) => { const b = e.target.closest('[data-lim]'); if (b) send('host:fair', { limit: Number(b.dataset.lim), limitOn: true }); };
   const toggleRebid = () => state && send('host:setRebid', { allow: !state.leaderCanRebid });
   $('rebidRow').onclick = toggleRebid;
   $('rebidRow').onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleRebid(); } };
@@ -558,6 +585,7 @@
     const id = b.dataset.id, act = b.dataset.act, amt = num('indAmt');
     if (act === 'kick') { if (confirm(`Remove ${b.dataset.name}?`)) send('host:kick', { id }); return; }
     if (act === 'bid') { send('host:bidFor', { id }); return; }
+    if (act === 'block') { send('host:block', { id, on: b.dataset.on !== '1' }); return; }
     if (amt === null || amt < 0) return toast('Enter an amount in the box at top');
     if (act === 'add') send('host:adjust', { id, amount: amt });
     if (act === 'sub') send('host:adjust', { id, amount: -amt });
@@ -614,6 +642,11 @@
     const live = r && (r.state === 'open' || r.state === 'locked');
     $('liveControls').classList.toggle('hidden', !live);
     $('rebidSwitch').classList.toggle('on', !!s.leaderCanRebid);
+    if (s.fair) {
+      $('fairLastSw').classList.toggle('on', s.fair.lastWinner); $('fairLastRow').setAttribute('aria-checked', String(s.fair.lastWinner));
+      $('fairLimitSw').classList.toggle('on', s.fair.limitOn); $('fairLimitRow').setAttribute('aria-checked', String(s.fair.limitOn));
+      document.querySelectorAll('#limitChips [data-lim]').forEach((b) => b.classList.toggle('on', s.fair.limitOn && Number(b.dataset.lim) === s.fair.limit));
+    }
     $('rebidRow').setAttribute('aria-checked', String(!!s.leaderCanRebid));
     $('rebidSub').textContent = s.leaderCanRebid
       ? 'ON: whoever locked in can bid again after you raise the price'
@@ -650,16 +683,17 @@
     const ids = new Set(state.players.map((p) => p.id));
     for (const id of [...selected]) if (!ids.has(id)) selected.delete(id); // removed players drop out
     $('plist').innerHTML = list.length ? list.map((p) => `
-      <div class="p ${p.id === leaderId ? 'leader' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-pid="${p.id}">
+      <div class="p ${p.id === leaderId ? 'leader' : ''} ${selected.has(p.id) ? 'sel' : ''} ${p.blocked ? 'blocked' : ''}" data-pid="${p.id}">
         <input type="checkbox" class="ck" data-id="${p.id}" ${selected.has(p.id) ? 'checked' : ''} aria-label="Check ${esc(p.name)}" />
         <div class="dot ${p.connected ? '' : 'off'}" title="${p.connected ? 'Online' : 'Offline'}"></div>
-        <div class="pname">${esc(p.name)}${p.manual ? ' <span title="No phone: use 🔨 Bid to bid for them">📵</span>' : ''}</div>
+        <div class="pname">${esc(p.name)}${p.manual ? ' <span title="No phone: use 🔨 Bid to bid for them">📵</span>' : ''}${p.blocked ? `<span class="blk">🚫 Can't win ${state.status === 'running' && state.round && ['open', 'locked'].includes(state.round.state) ? 'this' : 'next'} round · ${esc(p.blocked)}</span>` : ''}</div>
         <div class="pmoney">${fmt(p.money)}</div>
         <div class="pact">
           <button class="green" data-act="add" data-id="${p.id}">+</button>
           <button class="red" data-act="sub" data-id="${p.id}">−</button>
           <button data-act="set" data-id="${p.id}">=</button>
           ${p.manual ? `<button class="gold" data-act="bid" data-id="${p.id}" title="Bid the current price for ${esc(p.name)}" ${bidOpen ? '' : 'disabled'}>🔨 Bid</button>` : ''}
+          <button data-act="block" data-id="${p.id}" data-on="${p.blockedByHost ? '1' : '0'}" class="${p.blockedByHost ? 'blockOn' : ''}" title="${p.blockedByHost ? 'Unblock' : 'Block from winning the next round (only you see this)'}">🚫</button>
           <button data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}" title="Remove">✕</button>
         </div>
       </div>`).join('') : '<div style="color:var(--muted);padding:10px 0">No players yet — have everyone scan the QR code.</div>';

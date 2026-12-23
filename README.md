@@ -217,3 +217,11 @@ After a spin lands, the TV shows the result until you press **🎡 Back to the w
 
 ### Give or take money from several players at once (Auction Night)
 Check the box next to each player (or tap their name), or use **Select all**. Type the amount in the box next to Search, then press **+ Give**, **− Take** or **= Set** to change everyone checked at once. They stay checked so you can repeat it; **Uncheck** clears them. Select all checks everyone shown, so search first to check a group (for example everyone with "Tía").
+
+### ⚖️ Fair play rules (Auction Night, host only)
+In the left column under the round setup:
+- **Last winner sits out:** whoever won the last round can't win the next one.
+- **Limit wins per person** (1 to 5): once someone has won that many, they can't win again.
+- **🚫 next to a player:** block them from winning one round (the current one if a round is running, otherwise the next). Tap again to unblock.
+
+Blocked players show in red on the host screen with the reason. **Phones and the TV never show it:** a blocked player's phone looks normal, and if they tap BID it just says "Bid didn't go through — try again". If you use 🔨 Bid for a blocked player, the host screen tells you why it didn't go through.
