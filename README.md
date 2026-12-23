@@ -225,3 +225,5 @@ In the left column under the round setup:
 - **🚫 next to a player:** block them from winning one round (the current one if a round is running, otherwise the next). Tap again to unblock.
 
 Blocked players show in red on the host screen with the reason. **Phones and the TV never show it:** a blocked player's phone looks normal, and if they tap BID it just says "Bid didn't go through — try again". If you use 🔨 Bid for a blocked player, the host screen tells you why it didn't go through.
+
+**Bingo voice speed** (host screen, under Say each number): 🐢 0.75× slower, 1× normal, 1.5× or 🐇 2× faster. It changes how fast the TV reads each number. The pause between reads and the automatic-calling pause stay as you set them.

@@ -374,6 +374,7 @@ const bingo = {
   pattern: 'line',
   repeat: 2, // how many times the TV says each number: 0 (off) to 3
   gapMs: 1500, // pause between reads (0.5-3 s)
+  speed: 1, // voice speed: 0.75, 1, 1.5 or 2
   rereadOnResume: false, // paused in the middle of reading: say that number again when continuing
   speaking: null, // callId the TV is reading right now (manual or automatic)
   oops: null, // what to do if the host says "Oops, not a Bingo": { reread, resumeAuto }
@@ -397,6 +398,7 @@ function broadcastBingo() {
     pattern: bingo.pattern,
     repeat: bingo.repeat,
     gapMs: bingo.gapMs,
+    speed: bingo.speed,
     spanish: bingo.spanish,
     order: bingo.order,
     customCells: bingo.customCells,
@@ -431,9 +433,9 @@ function markSpeaking() {
   clearTimeout(speakingTimer);
   if (!bingo.speaking) return;
   const reads = bingo.repeat * (bingo.spanish ? 2 : 1);
-  speakingTimer = setTimeout(() => { if (bingo.speaking === id) bingo.speaking = null; }, 450 + reads * 2500 + (reads - 1) * bingo.gapMs + 2500);
+  speakingTimer = setTimeout(() => { if (bingo.speaking === id) bingo.speaking = null; }, 450 + reads * (2500 / bingo.speed) + (reads - 1) * bingo.gapMs + 2500);
 }
-const voiceOpts = () => ({ repeat: bingo.repeat, gapMs: bingo.gapMs, spanish: bingo.spanish, order: bingo.order });
+const voiceOpts = () => ({ repeat: bingo.repeat, speed: bingo.speed, gapMs: bingo.gapMs, spanish: bingo.spanish, order: bingo.order });
 let bingoAutoTimer = null;
 // After a number is called, wait until the TV has finished reading it out,
 // then wait the host's chosen pause (1-5 s) before calling the next one.
@@ -445,7 +447,7 @@ function bingoAfterCall() {
   bingo.nextAt = null;
   // If no TV reports back (no TV open, or voice off), estimate how long reading takes
   const reads = bingo.repeat * (bingo.spanish ? 2 : 1);
-  const estimate = reads ? 450 + reads * 2500 + (reads - 1) * bingo.gapMs : 300;
+  const estimate = reads ? 450 + reads * (2500 / bingo.speed) + (reads - 1) * bingo.gapMs : 300;
   bingoAutoTimer = setTimeout(() => bingoSpoken(id), estimate + 2500);
 }
 function bingoSpoken(id) {
@@ -508,7 +510,8 @@ function registerBingo(socket) {
     if (typeof name === 'string') bingo.customName = Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 24).join('');
     bingo.pattern = 'custom';
   }));
-  socket.on('bingo:voice', act(({ gapMs, spanish, order }) => {
+  socket.on('bingo:voice', act(({ gapMs, spanish, order, speed }) => {
+    if ([0.75, 1, 1.5, 2].includes(Number(speed))) bingo.speed = Number(speed);
     if (gapMs !== undefined) { const g = Math.round(Number(gapMs)); if (g >= 500 && g <= 3000) bingo.gapMs = g; }
     if (spanish !== undefined) bingo.spanish = !!spanish;
     if (order === 'grouped' || order === 'alternate') bingo.order = order;

@@ -78,6 +78,7 @@
   .preview { margin-top: 10px; font-size: 12.5px; color: var(--muted); background: #17133a; border-radius: 10px; padding: 8px 10px; line-height: 1.4; }
   .preview b { color: var(--text); }
   .chips { display: flex; gap: 6px; }
+  #speedChips button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
   .chips button { flex: 1; }
   .chips button.on { background: var(--gold); color: #1a1530; border-color: transparent; }
 
@@ -267,6 +268,11 @@
       </div>
       <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
 
+      <div class="vlabel">Voice speed</div>
+      <div class="chips" id="speedChips">
+        <button data-speed="0.75">🐢 0.75×</button><button data-speed="1">1× Normal</button><button data-speed="1.5">1.5×</button><button data-speed="2">🐇 2×</button>
+      </div>
+
       <div class="vlabel">Pause between reads</div>
       <div class="chips" id="gapChips">
         <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
@@ -327,7 +333,7 @@
       });
       sk.on('fx', (f) => {
         if (!hostSound) return;
-        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order }), 450); }
+        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order, speed: f.speed || 1 }), 450); }
         if (f.type === 'bingoWin') SFX.play('bingoWin');
         if (f.type === 'bingoStopVoice') Bingo.stopVoice();
         if (f.type === 'bingoNew') SFX.play('bingoNew');
@@ -371,6 +377,7 @@
   });
 
   // ---- Voice options ----
+  $('speedChips').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) socket.emit('bingo:voice', { speed: Number(b.dataset.speed) }); });
   $('gapChips').addEventListener('click', (e) => { const b = e.target.closest('[data-gap]'); if (b) socket.emit('bingo:voice', { gapMs: Number(b.dataset.gap) }); });
   $('esRow').onclick = () => bs && socket.emit('bingo:voice', { spanish: !bs.spanish });
   $('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-order]'); if (b) socket.emit('bingo:voice', { order: b.dataset.order }); });
@@ -436,6 +443,7 @@
     const cbtn = document.querySelector('.pat[data-pat="custom"] .mini');
     if (cbtn) cbtn.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', cset.has(i)));
     document.querySelectorAll('#repeatChips button').forEach((b) => b.classList.toggle('on', Number(b.dataset.times) === bs.repeat));
+    document.querySelectorAll('#speedChips [data-speed]').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === (bs.speed || 1)));
     document.querySelectorAll('#gapChips [data-gap]').forEach((b) => b.classList.toggle('on', Number(b.dataset.gap) === bs.gapMs));
     $('esSwitch').classList.toggle('on', bs.spanish);
     $('esSub').textContent = bs.spanish ? 'ON: English and Spanish' : 'OFF: English only';

@@ -105,7 +105,7 @@ window.Bingo = (() => {
   let sayToken = 0;
   function say(n, opts, onDone) {
     if (typeof opts === 'number') opts = { times: opts };
-    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped' } = opts || {};
+    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped', speed = 1 } = opts || {};
     const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
     if (!window.speechSynthesis || !times) return done();
     pickVoice();
@@ -121,7 +121,8 @@ window.Bingo = (() => {
       if (lang === 'es') { u.lang = (voiceEs && voiceEs.lang) || 'es-MX'; if (voiceEs) u.voice = voiceEs; }
       else { u.lang = (voiceEn && voiceEn.lang) || 'en-US'; if (voiceEn) u.voice = voiceEn; }
       // Spanish numbers have more syllables, so read a little faster to keep the same pace as English
-      u.rate = lang === 'es' ? 1.05 : 0.85; u.pitch = 1; u.volume = 1;
+      // speed: 0.75x slower, 1x normal, 1.5x / 2x faster (browsers cap the rate at 2)
+      u.rate = Math.min(2, (lang === 'es' ? 1.05 : 0.85) * speed); u.pitch = 1; u.volume = 1;
       let finished = false;
       const next = () => {
         if (finished || token !== sayToken) return;
