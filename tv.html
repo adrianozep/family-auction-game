@@ -316,6 +316,10 @@
 
   // ---- socket ----
   const socket = io({ auth: { role: 'tv' } });
+  // Tell the host whether this TV can speak Spanish (voices load a moment after the page)
+  const reportVoices = () => socket.emit('bingo:voices', { es: Bingo.hasSpanishVoice() });
+  socket.on('connect', () => { reportVoices(); setTimeout(reportVoices, 1500); });
+  if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', reportVoices);
   { const __b = (b) => { if (window.__build && window.__build !== b) { try { sessionStorage.setItem('tvUpdated', '1'); } catch (e) {} location.reload(); } window.__build = b; }; socket.on('build', __b); }
   try { if (sessionStorage.getItem('tvUpdated')) { sessionStorage.removeItem('tvUpdated'); document.getElementById('updatedNote').style.display = 'block'; } } catch (e) {} // auto-refresh after an update
   socket.on('hostState', (s) => {
@@ -372,7 +376,7 @@
       case 'bingoStopVoice': Bingo.stopVoice(); break;
       case 'bingoCall':
         SFX.play('bingoBall');
-        setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order, speed: f.speed || 1 },
+        setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order },
           () => { if (!f.again) socket.emit('bingo:spoken', { callId: f.callId }); }), 450);
         break;
       case 'bingoWin':
@@ -728,7 +732,7 @@
     if (!a.nextAt) { $('autoTxt').textContent = '🤖 Reading the number…'; $('autoTvFill').style.width = '0'; return; }
     const left = Math.max(0, a.nextAt - (Date.now() + clockOffset));
     $('autoTxt').textContent = `🤖 Next number in ${Math.ceil(left / 1000)}…`;
-    $('autoTvFill').style.width = (100 * (1 - left / a.ms)) + '%';
+    $('autoTvFill').style.width = (100 * (1 - left / (a.effMs || a.ms))) + '%';
   }, 150);
 
   function renderBingoView() {

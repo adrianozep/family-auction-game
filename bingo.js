@@ -103,16 +103,19 @@ window.Bingo = (() => {
 
   // Reads the number following the plan with a pause between reads, then calls onDone
   let sayToken = 0;
+  const keep = [];
   function say(n, opts, onDone) {
     if (typeof opts === 'number') opts = { times: opts };
-    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped', speed = 1 } = opts || {};
+    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped' } = opts || {};
     const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
     if (!window.speechSynthesis || !times) return done();
     pickVoice();
     const token = ++sayToken;
     speechSynthesis.cancel(); // a new call replaces anything still being said
     const L = letterOf(n);
-    const plan = readPlan(times, spanish, order);
+    // no Spanish voice on this device: an English voice reading Spanish sounds wrong, so skip those reads
+    const plan = readPlan(times, spanish, order).filter((l) => l !== 'es' || voiceEs);
+    if (!plan.length) return done();
     let i = 0;
     const speakOne = () => {
       if (token !== sayToken) return; // a newer number took over
@@ -121,18 +124,26 @@ window.Bingo = (() => {
       if (lang === 'es') { u.lang = (voiceEs && voiceEs.lang) || 'es-MX'; if (voiceEs) u.voice = voiceEs; }
       else { u.lang = (voiceEn && voiceEn.lang) || 'en-US'; if (voiceEn) u.voice = voiceEn; }
       // Spanish numbers have more syllables, so read a little faster to keep the same pace as English
-      // speed: 0.75x slower, 1x normal, 1.5x / 2x faster (browsers cap the rate at 2)
-      u.rate = Math.min(2, (lang === 'es' ? 1.05 : 0.85) * speed); u.pitch = 1; u.volume = 1;
+      // a calm, clear pace in both languages
+      u.rate = lang === 'es' ? 0.95 : 0.85; u.pitch = 1; u.volume = 1;
+      keep.push(u); if (keep.length > 8) keep.shift(); // Chrome forgets to say "finished" if it throws the utterance away
       let finished = false;
       const next = () => {
         if (finished || token !== sayToken) return;
-        finished = true; clearTimeout(safety);
+        finished = true; clearTimeout(safety); clearInterval(poll);
         i++;
         if (i < plan.length) setTimeout(speakOne, gapMs);
         else done();
       };
       u.onend = next; u.onerror = next;
-      const safety = setTimeout(next, 7000); // some browsers forget to say they finished
+      // Don't rely only on "finished" events (Chrome sometimes never sends them): also check whether it's still talking
+      const t0 = Date.now(); let heard = false;
+      const poll = setInterval(() => {
+        if (speechSynthesis.speaking || speechSynthesis.pending) { heard = true; return; }
+        if (heard || Date.now() - t0 > 1500) next();
+      }, 120);
+      const safety = setTimeout(next, 5000); // last resort
+      if (speechSynthesis.paused) speechSynthesis.resume();
       speechSynthesis.speak(u);
     };
     speakOne();

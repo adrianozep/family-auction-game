@@ -374,7 +374,8 @@ const bingo = {
   pattern: 'line',
   repeat: 2, // how many times the TV says each number: 0 (off) to 3
   gapMs: 1500, // pause between reads (0.5-3 s)
-  speed: 1, // voice speed: 0.75, 1, 1.5 or 2
+  speedBingo: false, // Speed Bingo: each number read once, short pauses (voice at normal speed)
+  tvSpanish: true, // does the TV have a Spanish voice?
   rereadOnResume: false, // paused in the middle of reading: say that number again when continuing
   speaking: null, // callId the TV is reading right now (manual or automatic)
   oops: null, // what to do if the host says "Oops, not a Bingo": { reread, resumeAuto }
@@ -398,7 +399,8 @@ function broadcastBingo() {
     pattern: bingo.pattern,
     repeat: bingo.repeat,
     gapMs: bingo.gapMs,
-    speed: bingo.speed,
+    speedBingo: bingo.speedBingo,
+    tvSpanish: bingo.tvSpanish,
     spanish: bingo.spanish,
     order: bingo.order,
     customCells: bingo.customCells,
@@ -407,7 +409,7 @@ function broadcastBingo() {
     left: bingo.bag.length,
     winner: bingo.winner,
     callId: bingo.callId,
-    auto: { running: bingo.autoRunning, ms: bingo.autoMs, nextAt: bingo.nextAt, reading: !!bingo.reading, reread: bingo.rereadOnResume },
+    auto: { running: bingo.autoRunning, ms: bingo.autoMs, effMs: effAutoMs(), nextAt: bingo.nextAt, reading: !!bingo.reading, reread: bingo.rereadOnResume },
     activeGame,
     serverNow: Date.now(),
   });
@@ -429,13 +431,19 @@ function bingoCallNext() {
 let speakingTimer = null;
 function markSpeaking() {
   const id = bingo.callId;
-  bingo.speaking = bingo.repeat ? id : null;
+  bingo.speaking = effRepeat() ? id : null;
   clearTimeout(speakingTimer);
   if (!bingo.speaking) return;
-  const reads = bingo.repeat * (bingo.spanish ? 2 : 1);
-  speakingTimer = setTimeout(() => { if (bingo.speaking === id) bingo.speaking = null; }, 450 + reads * (2500 / bingo.speed) + (reads - 1) * bingo.gapMs + 2500);
+  const reads = readsPerCall();
+  speakingTimer = setTimeout(() => { if (bingo.speaking === id) bingo.speaking = null; }, 450 + reads * 2500 + (reads - 1) * effGap() + 2500);
 }
-const voiceOpts = () => ({ repeat: bingo.repeat, speed: bingo.speed, gapMs: bingo.gapMs, spanish: bingo.spanish, order: bingo.order });
+// Speed Bingo reads each number once with short pauses (the host's own settings come back when it's off)
+const effRepeat = () => (bingo.speedBingo ? Math.min(1, bingo.repeat || 1) : bingo.repeat);
+const effGap = () => (bingo.speedBingo ? 500 : bingo.gapMs);
+const effAutoMs = () => (bingo.speedBingo ? SPEED_BINGO_MS : bingo.autoMs);
+const SPEED_BINGO_MS = 1000;
+const readsPerCall = () => effRepeat() * (bingo.spanish && bingo.tvSpanish ? 2 : 1);
+const voiceOpts = () => ({ repeat: effRepeat(), gapMs: effGap(), spanish: bingo.spanish, order: bingo.order });
 let bingoAutoTimer = null;
 // After a number is called, wait until the TV has finished reading it out,
 // then wait the host's chosen pause (1-5 s) before calling the next one.
@@ -446,14 +454,16 @@ function bingoAfterCall() {
   bingo.reading = id;
   bingo.nextAt = null;
   // If no TV reports back (no TV open, or voice off), estimate how long reading takes
-  const reads = bingo.repeat * (bingo.spanish ? 2 : 1);
-  const estimate = reads ? 450 + reads * (2500 / bingo.speed) + (reads - 1) * bingo.gapMs : 300;
-  bingoAutoTimer = setTimeout(() => bingoSpoken(id), estimate + 2500);
+  // (the TV normally reports back much sooner; this is only a backup so the game never gets stuck)
+  const reads = readsPerCall();
+  const estimate = reads ? 450 + reads * 5000 + (reads - 1) * effGap() : 300;
+  bingoAutoTimer = setTimeout(() => bingoSpoken(id), estimate + 1500);
 }
 function bingoSpoken(id) {
   if (!bingo.autoRunning || bingo.reading !== id) return;
   bingo.reading = null;
-  bingo.nextAt = Date.now() + bingo.autoMs;
+  const pause = effAutoMs();
+  bingo.nextAt = Date.now() + pause;
   clearTimeout(bingoAutoTimer);
   bingoAutoTimer = setTimeout(() => {
     if (!bingo.autoRunning) return;
@@ -461,7 +471,7 @@ function bingoSpoken(id) {
     else if (!bingo.bag.length) bingoStopAuto(); // that was the last number
     else bingoAfterCall();
     broadcastBingo();
-  }, bingo.autoMs);
+  }, pause);
   broadcastBingo();
 }
 function bingoStopAuto() {
@@ -510,8 +520,8 @@ function registerBingo(socket) {
     if (typeof name === 'string') bingo.customName = Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 24).join('');
     bingo.pattern = 'custom';
   }));
-  socket.on('bingo:voice', act(({ gapMs, spanish, order, speed }) => {
-    if ([0.75, 1, 1.5, 2].includes(Number(speed))) bingo.speed = Number(speed);
+  socket.on('bingo:speedBingo', act(({ on }) => { bingo.speedBingo = !!on; }));
+  socket.on('bingo:voice', act(({ gapMs, spanish, order }) => {
     if (gapMs !== undefined) { const g = Math.round(Number(gapMs)); if (g >= 500 && g <= 3000) bingo.gapMs = g; }
     if (spanish !== undefined) bingo.spanish = !!spanish;
     if (order === 'grouped' || order === 'alternate') bingo.order = order;
@@ -914,6 +924,9 @@ io.on('connection', (socket) => {
   // ===== TV (read-only display) =====
   if (auth.role === 'tv') {
     socket.join('tv');
+    socket.on('bingo:voices', ({ es } = {}) => {
+      if (bingo.tvSpanish !== !!es) { bingo.tvSpanish = !!es; broadcastBingo(); }
+    });
     socket.on('bingo:spoken', ({ callId } = {}) => {
       if (callId === bingo.speaking) bingo.speaking = null;
       if (callId === bingo.reading) bingoSpoken(callId);
