@@ -229,3 +229,5 @@ Blocked players show in red on the host screen with the reason. **Phones and the
 The pause after each number is now steady: the TV checks whether the voice is still talking instead of waiting for a "finished" signal that Chrome sometimes never sends. If the TV has no Spanish voice, it reads English only (the host screen warns you), instead of an English voice mangling the Spanish.
 
 **Bingo voice settings** (host screen, Say each number): **Voice speed** 1× Regular or 1.5× A little faster. **Pause between reads** and the automatic-calling **pause after each number** are each 0.5, 1, 2 or 3 seconds.
+
+**The wheel stays loaded.** Going Home or playing another game never clears it. The host screen also keeps a copy on your device: if the app restarts (Render's free plan puts it to sleep after about 15 minutes with nobody connected, and updates restart it too), opening Spin the Wheel's host screen puts your prizes, prizes won, colors and special slices back automatically. The wheel only empties when you press **Clear all prizes** or **🔒 Log out**.

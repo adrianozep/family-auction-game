@@ -223,6 +223,7 @@
       sk.on('toast', toast);
       sk.on('wheelState', (st) => {
         clockOffset = st.serverNow - Date.now(); ws = st; Wheel.setTheme(st.theme);
+        keepWheel(st, sk);
         // Opening Spin the Wheel's host controls puts the wheel on the TV
         if (!askedForTv) { askedForTv = true; sk.emit('wheel:showOnTv'); }
         render();
@@ -275,6 +276,25 @@
   $('showOnTv').onclick = () => socket.emit('wheel:showOnTv');
   // Close the result (here and on the TV) and show the wheel, ready for the next spin
   $('backBtn').onclick = () => socket.emit('wheel:dismiss');
+
+  // Keep a copy of the wheel on this device so it survives the app restarting (it only empties on Log out
+  // or Clear). If the app restarted and lost it, put it back.
+  const WHEEL_SAVE_KEY = 'fgnWheelSave';
+  let restoreAsked = false;
+  function keepWheel(st, sk) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(WHEEL_SAVE_KEY) || 'null'); } catch {}
+    if (st.restorable) {
+      if (saved && ((saved.items || []).length || (saved.results || []).length) && !restoreAsked) { restoreAsked = true; sk.emit('wheel:restore', saved); }
+      return; // don't overwrite the saved copy with the empty wheel
+    }
+    try {
+      localStorage.setItem(WHEEL_SAVE_KEY, JSON.stringify({
+        items: st.items.map((i) => i.text), results: st.results, specials: st.specials,
+        specialsStay: st.specialsStay, theme: st.theme, savedAt: Date.now(),
+      }));
+    } catch {}
+  }
   $('theme').onchange = () => socket.emit('wheel:theme', { theme: $('theme').value });
   document.querySelector('.specials').addEventListener('click', (e) => {
     if (!ws) return;

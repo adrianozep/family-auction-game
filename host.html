@@ -607,7 +607,7 @@
   $('showOnTv').onclick = () => send('host:showGame', { game: 'auction' });
   $('removeAllBtn').onclick = () => state && state.players.length && confirm('Remove every player? Their phones leave the game. They can scan the same QR code to join again.') && send('host:removeAll');
   function forceLogout() {
-    store.clear();
+    store.clear(); try { localStorage.removeItem('fgnWheelSave'); localStorage.removeItem('wheelSavedPrizes'); } catch {}
     const sk = socket; socket = null;
     if (sk) { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }
     state = null; window._askedTv = false;
@@ -616,7 +616,7 @@
   window.addEventListener('storage', (e) => { if (e.key === KEY_STORE && !e.newValue && socket) forceLogout(); });
   $('logoutBtn').onclick = () => {
     if (!confirm('Log out and close this game room? Everyone is removed, the games reset, and the TV gets a new QR code for the next room. (Wheel prizes are kept.)')) return;
-    store.clear();
+    store.clear(); try { localStorage.removeItem('fgnWheelSave'); localStorage.removeItem('wheelSavedPrizes'); } catch {}
     const sk = socket; socket = null;
     if (sk) {
       sk.removeAllListeners(); // stop listening right away, so nothing logs this screen back in

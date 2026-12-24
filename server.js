@@ -168,7 +168,15 @@ function blockReason(p) {
 }
 
 // Close the game room: everyone is removed, games reset, and a new QR code is made
+// Has the wheel been set up since the server started? If not, a host screen may restore the copy
+// it saved on its device (Render's free plan restarts the app after it sleeps, which empties memory).
+let wheelTouched = false;
+
 function closeRoom() {
+  // Logging out empties the wheel (prizes and prizes won); color and special-slice settings stay
+  wheel.items = []; wheel.results = []; wheel.spin = null;
+  wheel.specials.skip.used = 0; wheel.specials.steal.used = 0;
+  wheelTouched = true;
   // Log out every host screen that's open (this tab, other tabs, other devices) before anything else is sent,
   // so none of them sneaks back in
   io.to('host').emit('hostLoggedOut');
@@ -611,6 +619,7 @@ function registerBingo(socket) {
 function broadcastWheel() {
   io.to(['tv', 'host', 'wheelhost', 'bingohost']).emit('wheelState', {
     items: wheel.items,
+    restorable: !wheelTouched, // nothing set up since the server started
     slices: wheelSlices(),
     specials: wheel.specials,
     specialsStay: wheel.specialsStay,
@@ -818,7 +827,29 @@ function dropLeaderIfRemoved(p) {
 
 // Spin the Wheel controls (host key required)
 function registerWheel(socket) {
-  const won = (fn) => (data) => { fn(data || {}); broadcastWheel(); };
+  const won = (fn) => (data) => { wheelTouched = true; fn(data || {}); broadcastWheel(); };
+  // A host screen puts back the wheel it saved on its device, after the app restarted and lost it
+  socket.on('wheel:restore', (data = {}) => {
+    if (wheelTouched || wheel.items.length || wheel.results.length) return;
+    const items = (Array.isArray(data.items) ? data.items : []).map(cleanPrize).filter(Boolean).slice(0, WHEEL_MAX_ITEMS);
+    const results = (Array.isArray(data.results) ? data.results : []).slice(-100)
+      .map((r) => ({ text: cleanPrize(r && r.text), who: r && r.who ? String(r.who).slice(0, 40) : '' })).filter((r) => r.text);
+    if (!items.length && !results.length) return;
+    wheelTouched = true;
+    wheel.items = items.map((text) => ({ id: crypto.randomBytes(5).toString('hex'), text }));
+    wheel.results = results;
+    const sp = data.specials || {};
+    for (const k of ['skip', 'steal']) {
+      if (!sp[k]) continue;
+      wheel.specials[k].on = !!sp[k].on;
+      const c = Math.round(Number(sp[k].count)); if (c >= 1 && c <= SPECIAL_MAX) wheel.specials[k].count = c;
+      const u = Math.round(Number(sp[k].used)); wheel.specials[k].used = u >= 0 && u <= wheel.specials[k].count ? u : 0;
+    }
+    if (typeof data.specialsStay === 'boolean') wheel.specialsStay = data.specialsStay;
+    if (['rainbow', 'random', 'green', 'blue', 'purple', 'pink', 'orange', 'yellow', 'teal'].includes(data.theme)) wheel.theme = data.theme;
+    hostToast(socket, '🎡 Your wheel is back, just like you left it');
+    broadcastWheel();
+  });
   socket.on('wheel:add', won(({ texts }) => {
     const list = (Array.isArray(texts) ? texts : [texts]).map(cleanPrize).filter(Boolean);
     let added = 0;

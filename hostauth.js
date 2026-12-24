@@ -117,7 +117,7 @@ window.HostAuth = (() => {
 
   const LOGGED_OUT_MSG = 'Logged out. The game room is closed and the TV has a new QR code. Enter your host key to start again.';
   function loggedOut(sk) {
-    store.clear();
+    store.clear(); try { localStorage.removeItem('fgnWheelSave'); localStorage.removeItem('wheelSavedPrizes'); } catch {}
     if (sk) { sk.removeAllListeners(); sk.io.opts.reconnection = false; sk.disconnect(); }
     if (socket === sk) socket = null;
     if (authed || !$('gate') || $('gate').classList.contains('hidden')) showGate(LOGGED_OUT_MSG);
@@ -127,7 +127,7 @@ window.HostAuth = (() => {
 
   // Logging out closes the game room (new QR code next time) and locks this device
   function logout() {
-    store.clear();
+    store.clear(); try { localStorage.removeItem('fgnWheelSave'); localStorage.removeItem('wheelSavedPrizes'); } catch {}
     const sk = socket; socket = null; authed = false;
     if (sk) {
       sk.removeAllListeners(); // stop listening right away, so nothing logs this screen back in
