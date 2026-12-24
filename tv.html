@@ -376,7 +376,7 @@
       case 'bingoStopVoice': Bingo.stopVoice(); break;
       case 'bingoCall':
         SFX.play('bingoBall');
-        setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order },
+        setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order, speed: f.speed || 1 },
           () => { if (!f.again) socket.emit('bingo:spoken', { callId: f.callId }); }), 450);
         break;
       case 'bingoWin':

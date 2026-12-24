@@ -226,6 +226,6 @@ In the left column under the round setup:
 
 Blocked players show in red on the host screen with the reason. **Phones and the TV never show it:** a blocked player's phone looks normal, and if they tap BID it just says "Bid didn't go through — try again". If you use 🔨 Bid for a blocked player, the host screen tells you why it didn't go through.
 
-**⚡ Speed Bingo** (switch in the Automatic calling box): each number is read once, then the next one comes 1 second later. The voice stays at its normal, easy-to-understand speed. Turn it off and your own read count and pauses come back.
-
 The pause after each number is now steady: the TV checks whether the voice is still talking instead of waiting for a "finished" signal that Chrome sometimes never sends. If the TV has no Spanish voice, it reads English only (the host screen warns you), instead of an English voice mangling the Spanish.
+
+**Bingo voice settings** (host screen, Say each number): **Voice speed** 1× Regular or 1.5× A little faster. **Pause between reads** and the automatic-calling **pause after each number** are each 0.5, 1, 2 or 3 seconds.

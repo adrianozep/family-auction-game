@@ -106,7 +106,7 @@ window.Bingo = (() => {
   const keep = [];
   function say(n, opts, onDone) {
     if (typeof opts === 'number') opts = { times: opts };
-    const { times = 1, gapMs = 1500, spanish = false, order = 'grouped' } = opts || {};
+    const { times = 1, gapMs = 1000, spanish = false, order = 'grouped', speed = 1 } = opts || {};
     const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
     if (!window.speechSynthesis || !times) return done();
     pickVoice();
@@ -124,8 +124,8 @@ window.Bingo = (() => {
       if (lang === 'es') { u.lang = (voiceEs && voiceEs.lang) || 'es-MX'; if (voiceEs) u.voice = voiceEs; }
       else { u.lang = (voiceEn && voiceEn.lang) || 'en-US'; if (voiceEn) u.voice = voiceEn; }
       // Spanish numbers have more syllables, so read a little faster to keep the same pace as English
-      // a calm, clear pace in both languages
-      u.rate = lang === 'es' ? 0.95 : 0.85; u.pitch = 1; u.volume = 1;
+      // a calm, clear pace in both languages; 1.5x is a little faster
+      u.rate = (lang === 'es' ? 0.95 : 0.85) * (speed === 1.5 ? 1.5 : 1); u.pitch = 1; u.volume = 1;
       keep.push(u); if (keep.length > 8) keep.shift(); // Chrome forgets to say "finished" if it throws the utterance away
       let finished = false;
       const next = () => {
@@ -140,9 +140,9 @@ window.Bingo = (() => {
       const t0 = Date.now(); let heard = false;
       const poll = setInterval(() => {
         if (speechSynthesis.speaking || speechSynthesis.pending) { heard = true; return; }
-        if (heard || Date.now() - t0 > 1500) next();
+        if (heard || Date.now() - t0 > 3000) next();
       }, 120);
-      const safety = setTimeout(next, 5000); // last resort
+      const safety = setTimeout(next, 8000); // last resort
       if (speechSynthesis.paused) speechSynthesis.resume();
       speechSynthesis.speak(u);
     };

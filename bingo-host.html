@@ -164,6 +164,14 @@
     .bl { font-size: clamp(14px, 2vh, 24px); }
     .ball.sm { width: clamp(40px, 5.2vh, 60px); height: clamp(40px, 5.2vh, 60px); }
   }
+  /* the two Spanish order choices sit side by side so the number board keeps its room */
+  #orders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #orders button { padding: 7px 8px; margin: 0; }
+  #orders button b { font-size: 13.5px; } #orders button span { font-size: 11px; }
+  @media (min-width: 1201px) and (max-height: 900px) {
+    .rightCol .hint, #voicePreview, .center > .hint { display: none; }
+    .rightCol .vlabel { margin-top: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -224,11 +232,9 @@
 
     <div class="autoBox" id="autoBox">
       <div class="autoHead">🤖 Automatic calling <span class="autoState" id="autoState">OFF</span></div>
-      <div class="speedLine"><span id="autoPauseLbl">Pause after each number is read out:</span>
-        <span class="speedTog" id="speedRow" role="switch" tabindex="0" title="Speed Bingo: each number read once, 1s before the next. The voice stays at normal speed.">⚡ Speed Bingo <span class="switch sm" id="speedSw"></span></span></div>
+      <div class="small" style="color:var(--muted);font-size:13px;margin:-4px 0 6px">Pause after each number is read out:</div>
       <div class="chips" id="autoChips">
-        <button data-sec="1">1s</button><button data-sec="2">2s</button><button data-sec="3">3s</button>
-        <button data-sec="4">4s</button><button data-sec="5">5s</button>
+        <button data-sec="0.5">0.5s</button><button data-sec="1">1s</button><button data-sec="2">2s</button><button data-sec="3">3s</button>
       </div>
       <button class="pink" id="autoBtn" style="width:100%;margin-top:10px;font-size:20px;padding:14px">▶ Start automatic</button>
       <div class="autoBar"><div id="autoFill"></div></div>
@@ -272,10 +278,12 @@
       </div>
       <div class="hint">How many times the TV says each number out loud, like "B… 7".</div>
 
+      <div class="vlabel">Voice speed</div>
+      <div class="chips" id="speedChips"><button data-speed="1">1× Regular</button><button data-speed="1.5">1.5× A little faster</button></div>
+
       <div class="vlabel">Pause between reads</div>
       <div class="chips" id="gapChips">
-        <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="1500">1.5s</button><button data-gap="2000">2s</button>
-        <button data-gap="2500">2.5s</button><button data-gap="3000">3s</button>
+        <button data-gap="500">0.5s</button><button data-gap="1000">1s</button><button data-gap="2000">2s</button><button data-gap="3000">3s</button>
       </div>
 
       <div class="switchRow" id="esRow" role="switch" tabindex="0">
@@ -285,7 +293,7 @@
       <div id="orderBox" class="hidden">
         <div class="vlabel">How to call it</div>
         <div class="orders" id="orders">
-          <button data-order="grouped"><b>English first, then Spanish</b><span>B 7, B 7 → be siete, be siete</span></button>
+          <button data-order="grouped"><b>English, then Spanish</b><span>B 7, B 7 → be siete, be siete</span></button>
           <button data-order="alternate"><b>Take turns</b><span>B 7 → be siete → B 7 → be siete</span></button>
         </div>
       </div>
@@ -332,7 +340,7 @@
       });
       sk.on('fx', (f) => {
         if (!hostSound) return;
-        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order }), 450); }
+        if (f.type === 'bingoCall') { SFX.play('bingoBall'); setTimeout(() => Bingo.say(f.n, { times: f.repeat, gapMs: f.gapMs, spanish: f.spanish, order: f.order, speed: f.speed || 1 }), 450); }
         if (f.type === 'bingoWin') SFX.play('bingoWin');
         if (f.type === 'bingoStopVoice') Bingo.stopVoice();
         if (f.type === 'bingoNew') SFX.play('bingoNew');
@@ -376,8 +384,7 @@
   });
 
   // ---- Voice options ----
-  $('speedRow').onclick = () => bs && socket.emit('bingo:speedBingo', { on: !bs.speedBingo });
-  $('speedRow').onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('speedRow').click(); } };
+  $('speedChips').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) socket.emit('bingo:voice', { speed: Number(b.dataset.speed) }); });
   $('gapChips').addEventListener('click', (e) => { const b = e.target.closest('[data-gap]'); if (b) socket.emit('bingo:voice', { gapMs: Number(b.dataset.gap) }); });
   $('esRow').onclick = () => bs && socket.emit('bingo:voice', { spanish: !bs.spanish });
   $('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-order]'); if (b) socket.emit('bingo:voice', { order: b.dataset.order }); });
@@ -430,7 +437,7 @@
     $('autoBtn').textContent = a.running ? '⏸ Pause automatic' : (bs.called.length ? '▶ Continue automatic' : '▶ Start automatic');
     $('autoBtn').className = a.running ? '' : 'pink';
     $('autoBtn').disabled = !a.running && !bs.left;
-    document.querySelectorAll('#autoChips [data-sec]').forEach((b) => b.classList.toggle('on', Number(b.dataset.sec) * 1000 === a.ms));
+    document.querySelectorAll('#autoChips [data-sec]').forEach((b) => b.classList.toggle('on', Math.round(Number(b.dataset.sec) * 1000) === a.ms));
     if (!a.running) $('autoHint').textContent = bs.winner ? 'Paused for the BINGO! check. Press Continue to keep going.'
       : a.reread ? 'Paused in the middle of a read. Continue will say that number again, then keep going.'
       : 'Calls numbers on its own: it waits until each number is fully read out, then pauses before the next.';
@@ -443,17 +450,15 @@
     const cbtn = document.querySelector('.pat[data-pat="custom"] .mini');
     if (cbtn) cbtn.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', cset.has(i)));
     document.querySelectorAll('#repeatChips button').forEach((b) => b.classList.toggle('on', Number(b.dataset.times) === bs.repeat));
-    $('speedSw').classList.toggle('on', !!bs.speedBingo);
-    $('autoChips').classList.toggle('dim', !!bs.speedBingo);
-    $('autoPauseLbl').textContent = bs.speedBingo ? '⚡ Read once, 1s before the next' : 'Pause after each number is read out:';
+    document.querySelectorAll('#speedChips [data-speed]').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === (bs.speed || 1)));
     document.querySelectorAll('#gapChips [data-gap]').forEach((b) => b.classList.toggle('on', Number(b.dataset.gap) === bs.gapMs));
     $('esSwitch').classList.toggle('on', bs.spanish);
     $('esSub').textContent = bs.spanish ? 'ON: English and Spanish' : 'OFF: English only';
     $('orderBox').classList.toggle('hidden', !bs.spanish);
     document.querySelectorAll('#orders [data-order]').forEach((b) => b.classList.toggle('on', b.dataset.order === bs.order));
-    const vr = bs.speedBingo ? Math.min(1, bs.repeat) : bs.repeat, vg = bs.speedBingo ? 500 : bs.gapMs;
+    const vr = bs.repeat, vg = bs.gapMs;
     $('voicePreview').innerHTML = bs.repeat
-      ? `Each number will sound like: <b>${Bingo.planPreview(vr, bs.spanish && bs.tvSpanish !== false, bs.order)}</b>${vr * (bs.spanish ? 2 : 1) > 1 ? `, with a ${vg / 1000}s pause between reads` : ''}.${bs.speedBingo ? ' ⚡ Speed Bingo is on.' : ''}`
+      ? `Each number will sound like: <b>${Bingo.planPreview(vr, bs.spanish && bs.tvSpanish !== false, bs.order)}</b>${vr * (bs.spanish ? 2 : 1) > 1 ? `, with a ${vg / 1000}s pause between reads` : ''}.${bs.speed === 1.5 ? ' Voice at 1.5×.' : ''}`
       : 'Voice is off. Numbers show on the TV without being read out.';
     if (bs.spanish && bs.tvSpanish === false) $('voicePreview').innerHTML += '<br><b style="color:#ff9db0">⚠️ The TV has no Spanish voice, so it reads English only.</b>';
     const last = bs.called[bs.called.length - 1];
